@@ -15,39 +15,46 @@ from .const import DOMAIN, NODE_WASH, POLL_INTERVAL
 
 _LOGGER = logging.getLogger(__name__)
 
-
-def _f_to_c(fahrenheit: int | None) -> float | None:
-    """Convert Fahrenheit raw value to Celsius."""
-    if fahrenheit is None:
-        return None
-    return round((fahrenheit - 32) * 5 / 9, 1)
-
-
-# Registers confirmed present on node 0x0A (smart component 39)
-REGISTERS_NODE_0A: list[tuple[str, str, str, bool]] = [
-    # (name, register, description, is_temperature_f)
-    ("cold_water_inlet", "000F", "Cold Water Inlet", True),
-    ("water_temperature", "0010", "Water Temperature", True),
-    ("air_temperature", "0011", "Air/Ambient Temperature", True),
-    ("rear_pressure", "0012", "Rear Wash Pressure", False),
-    ("front_pressure", "0013", "Front Wash Pressure", False),
-    ("rear_position", "0014", "Rear Nozzle Position", False),
-    ("front_position", "0015", "Front Nozzle Position", False),
-    ("airdry_level", "0016", "Air Dryer Level", False),
-    ("wash_mode", "0017", "Wash Mode", False),
-    ("reg_001E", "001E", "Register 0x001E", False),
-    ("reg_001F", "001F", "Register 0x001F", False),
+# INUSE registers (0x050C-0x0513) — active settings (levels 0-5)
+INUSE_REGISTER_START = "050C"
+INUSE_REGISTER_COUNT = 8
+INUSE_KEYS = [
+    "inuse_water_temperature",
+    "inuse_air_temperature",
+    "inuse_rear_pressure",
+    "inuse_front_pressure",
+    "inuse_rear_position",
+    "inuse_front_position",
+    "inuse_airdry_pressure",
+    "inuse_wash_type",
 ]
 
-# Registers on node 0x00 (main controller)
-REGISTERS_NODE_00: list[tuple[str, str, str, bool]] = [
-    ("sys_000F", "000F", "System 0x000F", False),
-    ("sys_0010", "0010", "System 0x0010", False),
+# DEFAULT registers (0x0500-0x0507) — saved user preferences
+DEFAULT_REGISTER_START = "0500"
+DEFAULT_REGISTER_COUNT = 8
+DEFAULT_KEYS = [
+    "default_water_temperature",
+    "default_air_temperature",
+    "default_rear_pressure",
+    "default_front_pressure",
+    "default_rear_position",
+    "default_front_position",
+    "default_airdry_pressure",
+    "default_wash_type",
+]
+
+# Oscillating/pulsating mode register (0x056D) — bit flags in a single 16-bit value
+OSCILLATING_REGISTER = "056D"
+OSCILLATING_FLAGS: list[tuple[str, int]] = [
+    ("rear_oscillating", 13),
+    ("front_oscillating", 12),
+    ("dryer_oscillating", 14),
+    ("rear_pulsating", 9),
+    ("front_pulsating", 8),
 ]
 
 
 class RocaInWashCoordinator(DataUpdateCoordinator[dict[str, Any]]):
-    """Coordinator that polls the Roca InWash device over BLE."""
 
     config_entry: ConfigEntry
 
@@ -104,27 +111,41 @@ class RocaInWashCoordinator(DataUpdateCoordinator[dict[str, Any]]):
 
         data: dict[str, Any] = {}
 
-        for name, register, _desc, is_temp_f in REGISTERS_NODE_0A:
-            try:
-                values = await self.client.read_register(NODE_WASH, register, 1)
-                raw = values[0] if values else None
-                data[f"raw_{name}"] = raw
-                if is_temp_f:
-                    data[name] = _f_to_c(raw)
-                else:
-                    data[name] = raw
-            except Exception as err:
-                _LOGGER.debug("Failed to read %s: %s", name, err)
-                data[name] = None
-                data[f"raw_{name}"] = None
+        try:
+            values = await self.client.read_register(
+                NODE_WASH, INUSE_REGISTER_START, INUSE_REGISTER_COUNT
+            )
+            for i, key in enumerate(INUSE_KEYS):
+                data[key] = values[i] if i < len(values) else None
+        except Exception as err:
+            _LOGGER.debug("Failed to read INUSE registers: %s", err)
+            for key in INUSE_KEYS:
+                data[key] = None
 
-        for name, register, _desc, _is_temp in REGISTERS_NODE_00:
-            try:
-                values = await self.client.read_register("00", register, 1)
-                data[name] = values[0] if values else None
-            except Exception as err:
-                _LOGGER.debug("Failed to read %s: %s", name, err)
-                data[name] = None
+        try:
+            values = await self.client.read_register(
+                NODE_WASH, DEFAULT_REGISTER_START, DEFAULT_REGISTER_COUNT
+            )
+            for i, key in enumerate(DEFAULT_KEYS):
+                data[key] = values[i] if i < len(values) else None
+        except Exception as err:
+            _LOGGER.debug("Failed to read DEFAULT registers: %s", err)
+            for key in DEFAULT_KEYS:
+                data[key] = None
+
+        try:
+            values = await self.client.read_register(
+                NODE_WASH, OSCILLATING_REGISTER, 1
+            )
+            osc_val = values[0] if values else 0
+            data["_oscillating_raw"] = osc_val
+            for flag_key, bit_pos in OSCILLATING_FLAGS:
+                data[flag_key] = bool((osc_val >> bit_pos) & 1)
+        except Exception as err:
+            _LOGGER.debug("Failed to read oscillating register: %s", err)
+            data["_oscillating_raw"] = 0
+            for flag_key, _ in OSCILLATING_FLAGS:
+                data[flag_key] = None
 
         return data
 
@@ -132,6 +153,64 @@ class RocaInWashCoordinator(DataUpdateCoordinator[dict[str, Any]]):
         _LOGGER.debug("Notification: cmd=%s values=%s", command, values)
         if self.data is not None:
             self.async_set_updated_data(self.data)
+
+    async def async_write_inuse(self, index: int, value: int) -> bool:
+        """Write a single INUSE parameter by batch-writing all 8 registers."""
+        if not self.client.is_connected or not self.client.is_authenticated:
+            return False
+        current = self._get_inuse_values()
+        current[index] = value
+        result = await self.client.write_register(
+            NODE_WASH, INUSE_REGISTER_START, current
+        )
+        if result:
+            await self.async_request_refresh()
+        return result
+
+    async def async_write_defaults(self, index: int, value: int) -> bool:
+        """Write a single DEFAULT parameter by batch-writing all 8 registers."""
+        if not self.client.is_connected or not self.client.is_authenticated:
+            return False
+        current = self._get_default_values()
+        current[index] = value
+        result = await self.client.write_register(
+            NODE_WASH, DEFAULT_REGISTER_START, current
+        )
+        if result:
+            await self.async_request_refresh()
+        return result
+
+    def _get_inuse_values(self) -> list[int]:
+        """Get current INUSE values from last poll, defaulting to 0."""
+        values = []
+        for key in INUSE_KEYS:
+            val = (self.data or {}).get(key, 0)
+            values.append(val if val is not None else 0)
+        return values
+
+    def _get_default_values(self) -> list[int]:
+        """Get current DEFAULT values from last poll, defaulting to 0."""
+        values = []
+        for key in DEFAULT_KEYS:
+            val = (self.data or {}).get(key, 0)
+            values.append(val if val is not None else 0)
+        return values
+
+    async def async_set_oscillating_flag(self, bit_pos: int, on: bool) -> bool:
+        """Set or clear a single bit in the oscillating register 0x056D."""
+        if not self.client.is_connected or not self.client.is_authenticated:
+            return False
+        current = (self.data or {}).get("_oscillating_raw", 0) or 0
+        if on:
+            new_val = current | (1 << bit_pos)
+        else:
+            new_val = current & ~(1 << bit_pos)
+        result = await self.client.write_register(
+            NODE_WASH, OSCILLATING_REGISTER, [new_val]
+        )
+        if result:
+            await self.async_request_refresh()
+        return result
 
     async def async_write_register(
         self, node: str, register: str, value: int

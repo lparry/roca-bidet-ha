@@ -20,7 +20,7 @@ PLATFORMS: list[Platform] = [
     Platform.SENSOR,
     Platform.NUMBER,
     Platform.BUTTON,
-    Platform.SELECT,
+    Platform.SWITCH,
 ]
 
 type RocaInWashConfigEntry = ConfigEntry[RocaInWashCoordinator]

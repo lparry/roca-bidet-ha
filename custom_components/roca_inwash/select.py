@@ -7,22 +7,17 @@ from homeassistant.config_entries import ConfigEntry
 from homeassistant.core import HomeAssistant
 from homeassistant.helpers.entity_platform import AddEntitiesCallback
 
-from .const import NODE_WASH
 from .coordinator import RocaInWashCoordinator
 from .entity import RocaInWashEntity
 
-WASH_MODES = {
-    0: "Off",
-    1: "Rear Wash",
-    2: "Front Wash",
-    3: "Oscillating",
-    4: "Pulsating",
+WASH_TYPES = {
+    0: "Soft",
+    1: "Intense",
+    2: "Massage",
 }
 
-SELECTS: list[tuple[str, str, str, str, str, dict[int, str], str | None]] = [
-    # (key, data_key, name, node, register, options_map, icon)
-    ("wash_mode", "wash_mode", "Wash Mode", NODE_WASH, "0017", WASH_MODES, "mdi:water-sync"),
-]
+# Wash type is index 7 in the INUSE register block
+WASH_TYPE_INUSE_INDEX = 7
 
 
 async def async_setup_entry(
@@ -31,47 +26,27 @@ async def async_setup_entry(
     async_add_entities: AddEntitiesCallback,
 ) -> None:
     coordinator: RocaInWashCoordinator = entry.runtime_data
-    async_add_entities(
-        RocaInWashSelect(coordinator, key, data_key, name, node, register, options, icon)
-        for key, data_key, name, node, register, options, icon in SELECTS
-    )
+    async_add_entities([RocaInWashWashTypeSelect(coordinator)])
 
 
-class RocaInWashSelect(RocaInWashEntity, SelectEntity):
+class RocaInWashWashTypeSelect(RocaInWashEntity, SelectEntity):
 
-    def __init__(
-        self,
-        coordinator: RocaInWashCoordinator,
-        key: str,
-        data_key: str,
-        name: str,
-        node: str,
-        register: str,
-        options_map: dict[int, str],
-        icon: str | None,
-    ) -> None:
-        super().__init__(coordinator, key, name)
-        self._data_key = data_key
-        self._node = node
-        self._register = register
-        self._options_map = options_map
-        self._reverse_map = {v: k for k, v in options_map.items()}
-        self._attr_options = list(options_map.values())
-        if icon:
-            self._attr_icon = icon
+    def __init__(self, coordinator: RocaInWashCoordinator) -> None:
+        super().__init__(coordinator, "wash_type", "Wash Type")
+        self._attr_options = list(WASH_TYPES.values())
+        self._attr_icon = "mdi:water-sync"
+        self._reverse_map = {v: k for k, v in WASH_TYPES.items()}
 
     @property
     def current_option(self) -> str | None:
         if self.coordinator.data is None:
             return None
-        val = self.coordinator.data.get(self._data_key)
+        val = self.coordinator.data.get("inuse_wash_type")
         if val is None:
             return None
-        return self._options_map.get(val, f"Unknown ({val})")
+        return WASH_TYPES.get(val, f"Unknown ({val})")
 
     async def async_select_option(self, option: str) -> None:
         value = self._reverse_map.get(option)
         if value is not None:
-            await self.coordinator.async_write_register(
-                self._node, self._register, value
-            )
+            await self.coordinator.async_write_inuse(WASH_TYPE_INUSE_INDEX, value)
