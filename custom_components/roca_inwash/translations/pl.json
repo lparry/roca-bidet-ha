@@ -1,0 +1,23 @@
+{
+  "config": {
+    "step": {
+      "user": {
+        "title": "Roca InWash",
+        "description": "Wybierz toalete Roca InWash z listy urzadzen BLE lub wpisz adres recznie.",
+        "data": {
+          "address": "Adres BLE"
+        }
+      },
+      "confirm": {
+        "title": "Potwierdzenie",
+        "description": "Czy chcesz skonfigurowac {name}?"
+      }
+    },
+    "error": {
+      "no_devices_found": "Nie znaleziono urzadzen Roca InWash w poblizu. Upewnij sie, ze toaleta jest wlaczona i w zasiegu."
+    },
+    "abort": {
+      "already_configured": "To urzadzenie jest juz skonfigurowane."
+    }
+  }
+}

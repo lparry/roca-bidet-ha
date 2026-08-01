@@ -1,0 +1,83 @@
+read_register:
+  name: Read Register
+  description: Read a raw register value from the device (for debugging)
+  fields:
+    node_address:
+      name: Node Address
+      description: "Node address in hex (e.g. 0A, 14, 17)"
+      required: true
+      example: "0A"
+      selector:
+        text:
+    register_address:
+      name: Register Address
+      description: "Register address in hex (e.g. 0010, 0001)"
+      required: true
+      example: "0010"
+      selector:
+        text:
+    count:
+      name: Register Count
+      description: "Number of registers to read (1-8)"
+      required: false
+      default: 1
+      selector:
+        number:
+          min: 1
+          max: 8
+
+write_register:
+  name: Write Register
+  description: Write a value to a register on the device
+  fields:
+    node_address:
+      name: Node Address
+      description: "Node address in hex (e.g. 0A, 14)"
+      required: true
+      example: "0A"
+      selector:
+        text:
+    register_address:
+      name: Register Address
+      description: "Register address in hex (e.g. 0010)"
+      required: true
+      example: "0010"
+      selector:
+        text:
+    value:
+      name: Value
+      description: "Value to write (decimal)"
+      required: true
+      example: 35
+      selector:
+        number:
+          min: 0
+          max: 65535
+
+scan_registers:
+  name: Scan Registers
+  description: "Scan a range of registers on a node and log the values"
+  fields:
+    node_address:
+      name: Node Address
+      description: "Node address in hex (e.g. 0A)"
+      required: true
+      example: "0A"
+      selector:
+        text:
+    start_register:
+      name: Start Register
+      description: "Starting register in hex (e.g. 0000)"
+      required: false
+      default: "0000"
+      selector:
+        text:
+    count:
+      name: Count
+      description: "Number of registers to scan"
+      required: false
+      default: 32
+      selector:
+        number:
+          min: 1
+          max: 64

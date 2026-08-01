@@ -1,0 +1,17 @@
+{
+  "domain": "roca_inwash",
+  "name": "Roca InWash Smart Toilet",
+  "codeowners": ["@mikolajkurcin"],
+  "config_flow": true,
+  "dependencies": [],
+  "documentation": "https://github.com/mikolajkurcin/roca-connect-ha",
+  "bluetooth": [
+    {
+      "manufacturer_id": 2842,
+      "manufacturer_data_start": []
+    }
+  ],
+  "iot_class": "local_polling",
+  "requirements": ["bleak>=0.21.0", "pycryptodome>=3.19.0"],
+  "version": "0.1.0"
+}
