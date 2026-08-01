@@ -55,7 +55,10 @@ class RocaInWashConfigFlow(ConfigFlow, domain=DOMAIN):
                 ),
                 data={CONF_ADDRESS: address},
             )
-        return self.async_show_form(step_id="confirm")
+        return self.async_show_form(
+            step_id="confirm",
+            description_placeholders=self.context.get("title_placeholders", {}),
+        )
 
     async def async_step_user(
         self, user_input: dict[str, Any] | None = None

@@ -17,10 +17,9 @@ from .coordinator import RocaInWashCoordinator
 _LOGGER = logging.getLogger(__name__)
 
 PLATFORMS: list[Platform] = [
-    Platform.SENSOR,
     Platform.NUMBER,
-    Platform.BUTTON,
     Platform.SWITCH,
+    Platform.BUTTON,
 ]
 
 type RocaInWashConfigEntry = ConfigEntry[RocaInWashCoordinator]
@@ -31,7 +30,6 @@ async def async_setup_entry(hass: HomeAssistant, entry: RocaInWashConfigEntry) -
     client = RocaInWashClient(address)
     coordinator = RocaInWashCoordinator(hass, client, entry)
 
-    await coordinator.async_setup()
     await coordinator.async_config_entry_first_refresh()
 
     entry.runtime_data = coordinator
@@ -53,12 +51,32 @@ def _register_services(hass: HomeAssistant, coordinator: RocaInWashCoordinator) 
     if hass.services.has_service(DOMAIN, "read_register"):
         return
 
+    async def _ensure_connected() -> bool:
+        if not coordinator.client.is_connected:
+            try:
+                await coordinator.client.connect()
+                if not await coordinator.client.authenticate():
+                    return False
+                coordinator.client.set_notification_handler(
+                    coordinator._handle_notification
+                )
+            except Exception:
+                return False
+        return True
+
     async def handle_read_register(call: ServiceCall) -> ServiceResponse:
         node = call.data["node_address"].upper()
         register = call.data["register_address"].upper()
         count = call.data.get("count", 1)
 
-        values = await coordinator.client.read_register(node, register, count)
+        if not await _ensure_connected():
+            return {"error": "Could not connect/authenticate"}
+
+        try:
+            values = await coordinator.client.read_register(node, register, count)
+        except Exception as err:
+            return {"error": str(err)}
+
         result = {
             "node": node,
             "register": register,

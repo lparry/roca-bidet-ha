@@ -10,14 +10,13 @@ from homeassistant.helpers.entity_platform import AddEntitiesCallback
 from .coordinator import RocaInWashCoordinator
 from .entity import RocaInWashEntity
 
-WASH_TYPES = {
-    0: "Soft",
-    1: "Intense",
-    2: "Massage",
-}
-
-# Wash type is index 7 in the INUSE register block
-WASH_TYPE_INUSE_INDEX = 7
+OSCILLATING_SELECTS: list[tuple[str, str, str, int, str | None]] = [
+    ("rear_oscillating", "Rear Oscillating", "rear_oscillating", 13, "mdi:sine-wave"),
+    ("front_oscillating", "Front Oscillating", "front_oscillating", 12, "mdi:sine-wave"),
+    ("rear_pulsating", "Rear Pulsating", "rear_pulsating", 9, "mdi:pulse"),
+    ("front_pulsating", "Front Pulsating", "front_pulsating", 8, "mdi:pulse"),
+    ("dryer_oscillating", "Dryer Oscillating", "dryer_oscillating", 14, "mdi:fan"),
+]
 
 
 async def async_setup_entry(
@@ -26,27 +25,41 @@ async def async_setup_entry(
     async_add_entities: AddEntitiesCallback,
 ) -> None:
     coordinator: RocaInWashCoordinator = entry.runtime_data
-    async_add_entities([RocaInWashWashTypeSelect(coordinator)])
+    async_add_entities(
+        RocaOscillatingSelect(coordinator, key, name, data_key, bit_pos, icon)
+        for key, name, data_key, bit_pos, icon in OSCILLATING_SELECTS
+    )
 
 
-class RocaInWashWashTypeSelect(RocaInWashEntity, SelectEntity):
+class RocaOscillatingSelect(RocaInWashEntity, SelectEntity):
 
-    def __init__(self, coordinator: RocaInWashCoordinator) -> None:
-        super().__init__(coordinator, "wash_type", "Wash Type")
-        self._attr_options = list(WASH_TYPES.values())
-        self._attr_icon = "mdi:water-sync"
-        self._reverse_map = {v: k for k, v in WASH_TYPES.items()}
+    _attr_options = ["On", "Off"]
+
+    def __init__(
+        self,
+        coordinator: RocaInWashCoordinator,
+        key: str,
+        name: str,
+        data_key: str,
+        bit_pos: int,
+        icon: str | None,
+    ) -> None:
+        super().__init__(coordinator, key, name)
+        self._data_key = data_key
+        self._bit_pos = bit_pos
+        if icon:
+            self._attr_icon = icon
 
     @property
     def current_option(self) -> str | None:
         if self.coordinator.data is None:
             return None
-        val = self.coordinator.data.get("inuse_wash_type")
+        val = self.coordinator.data.get(self._data_key)
         if val is None:
             return None
-        return WASH_TYPES.get(val, f"Unknown ({val})")
+        return "On" if val else "Off"
 
     async def async_select_option(self, option: str) -> None:
-        value = self._reverse_map.get(option)
-        if value is not None:
-            await self.coordinator.async_write_inuse(WASH_TYPE_INUSE_INDEX, value)
+        await self.coordinator.async_set_oscillating_flag(
+            self._bit_pos, option == "On"
+        )

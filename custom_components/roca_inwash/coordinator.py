@@ -7,7 +7,8 @@ from datetime import timedelta
 from typing import Any
 
 from homeassistant.config_entries import ConfigEntry
-from homeassistant.core import HomeAssistant
+from homeassistant.core import CALLBACK_TYPE, HomeAssistant
+from homeassistant.helpers.event import async_call_later
 from homeassistant.helpers.update_coordinator import DataUpdateCoordinator, UpdateFailed
 
 from .ble_client import RocaInWashClient
@@ -15,35 +16,21 @@ from .const import DOMAIN, NODE_WASH, POLL_INTERVAL
 
 _LOGGER = logging.getLogger(__name__)
 
-# INUSE registers (0x050C-0x0513) — active settings (levels 0-5)
-INUSE_REGISTER_START = "050C"
-INUSE_REGISTER_COUNT = 8
-INUSE_KEYS = [
-    "inuse_water_temperature",
-    "inuse_air_temperature",
-    "inuse_rear_pressure",
-    "inuse_front_pressure",
-    "inuse_rear_position",
-    "inuse_front_position",
-    "inuse_airdry_pressure",
-    "inuse_wash_type",
+# Settings registers at DEFAULT base (0x0500+offset) — persistent saved preferences.
+SETTING_PARAMS: list[tuple[str, int]] = [
+    ("water_temperature", 0),
+    ("air_temperature", 1),
+    ("rear_pressure", 2),
+    ("front_pressure", 3),
+    ("rear_position", 4),
+    ("front_position", 5),
+    ("airdry_pressure", 6),
+    ("wash_type", 7),
 ]
 
-# DEFAULT registers (0x0500-0x0507) — saved user preferences
-DEFAULT_REGISTER_START = "0500"
-DEFAULT_REGISTER_COUNT = 8
-DEFAULT_KEYS = [
-    "default_water_temperature",
-    "default_air_temperature",
-    "default_rear_pressure",
-    "default_front_pressure",
-    "default_rear_position",
-    "default_front_position",
-    "default_airdry_pressure",
-    "default_wash_type",
-]
+DEFAULT_BASE = 0x0500
 
-# Oscillating/pulsating mode register (0x056D) — bit flags in a single 16-bit value
+# Oscillating/pulsating mode register (0x056D) — bit flags
 OSCILLATING_REGISTER = "056D"
 OSCILLATING_FLAGS: list[tuple[str, int]] = [
     ("rear_oscillating", 13),
@@ -74,6 +61,7 @@ class RocaInWashCoordinator(DataUpdateCoordinator[dict[str, Any]]):
         self.client = client
         self._bus_tree: list[dict] = []
         self._firmware_version: str | None = None
+        # self._debounce_cancel: CALLBACK_TYPE | None = None
 
     @property
     def firmware_version(self) -> str | None:
@@ -83,55 +71,32 @@ class RocaInWashCoordinator(DataUpdateCoordinator[dict[str, Any]]):
     def bus_tree(self) -> list[dict]:
         return self._bus_tree
 
-    async def async_setup(self) -> None:
+    async def _async_connect(self) -> None:
         await self.client.connect()
-
         if not await self.client.authenticate():
-            await self.client.disconnect()
             raise UpdateFailed("Authentication failed")
-
-        self._firmware_version = await self.client.read_firmware_version()
-        self._bus_tree = await self.client.read_bus_tree()
-        _LOGGER.info(
-            "Device setup complete: FW %s, %d bus components",
-            self._firmware_version,
-            len(self._bus_tree),
-        )
-
-        self.client.set_notification_handler(self._handle_notification)
+        # self.client.set_notification_handler(self._handle_notification)
+        if not self._firmware_version:
+            self._firmware_version = await self.client.read_firmware_version()
+            self._bus_tree = await self.client.read_bus_tree()
+            _LOGGER.info(
+                "Device setup complete: FW %s, %d bus components",
+                self._firmware_version,
+                len(self._bus_tree),
+            )
 
     async def _async_update_data(self) -> dict[str, Any]:
         if not self.client.is_connected:
             try:
-                await self.client.connect()
-                if not await self.client.authenticate():
-                    raise UpdateFailed("Re-authentication failed")
+                await self._async_connect()
             except Exception as err:
                 raise UpdateFailed(f"Connection failed: {err}") from err
 
         data: dict[str, Any] = {}
 
-        try:
-            values = await self.client.read_register(
-                NODE_WASH, INUSE_REGISTER_START, INUSE_REGISTER_COUNT
-            )
-            for i, key in enumerate(INUSE_KEYS):
-                data[key] = values[i] if i < len(values) else None
-        except Exception as err:
-            _LOGGER.debug("Failed to read INUSE registers: %s", err)
-            for key in INUSE_KEYS:
-                data[key] = None
-
-        try:
-            values = await self.client.read_register(
-                NODE_WASH, DEFAULT_REGISTER_START, DEFAULT_REGISTER_COUNT
-            )
-            for i, key in enumerate(DEFAULT_KEYS):
-                data[key] = values[i] if i < len(values) else None
-        except Exception as err:
-            _LOGGER.debug("Failed to read DEFAULT registers: %s", err)
-            for key in DEFAULT_KEYS:
-                data[key] = None
+        for key, offset in SETTING_PARAMS:
+            val = await self._read_setting(offset)
+            data[key] = val
 
         try:
             values = await self.client.read_register(
@@ -149,52 +114,46 @@ class RocaInWashCoordinator(DataUpdateCoordinator[dict[str, Any]]):
 
         return data
 
-    def _handle_notification(self, command: str, values: list[int]) -> None:
-        _LOGGER.debug("Notification: cmd=%s values=%s", command, values)
-        if self.data is not None:
-            self.async_set_updated_data(self.data)
+    async def _read_setting(self, offset: int) -> int | None:
+        """Read a setting from the DEFAULT register (persistent preferences)."""
+        reg = format(DEFAULT_BASE + offset, "04X")
+        try:
+            values = await self.client.read_register(NODE_WASH, reg, 1)
+            if values and values[0] is not None:
+                return values[0]
+        except Exception:
+            pass
+        return None
 
-    async def async_write_inuse(self, index: int, value: int) -> bool:
-        """Write a single INUSE parameter by batch-writing all 8 registers."""
+    # Disabled: toilet doesn't send BLE notifications on physical changes.
+    # Kept for future use if firmware adds support.
+    # def _handle_notification(self, command: str, values: list[int]) -> None:
+    #     _LOGGER.debug("Notification: cmd=%s values=%s", command, values)
+    #     if self._debounce_cancel:
+    #         self._debounce_cancel()
+    #     self._debounce_cancel = async_call_later(
+    #         self.hass, 1, self._on_device_changed
+    #     )
+    #
+    # async def _on_device_changed(self, _now: Any = None) -> None:
+    #     self._debounce_cancel = None
+    #     _LOGGER.debug("Refreshing data after device notification")
+    #     await self.async_request_refresh()
+
+    async def async_write_setting(self, offset: int, value: int) -> bool:
+        """Write a setting to the DEFAULT register (persistent preference)."""
         if not self.client.is_connected or not self.client.is_authenticated:
             return False
-        current = self._get_inuse_values()
-        current[index] = value
-        result = await self.client.write_register(
-            NODE_WASH, INUSE_REGISTER_START, current
-        )
+        reg = format(DEFAULT_BASE + offset, "04X")
+        result = await self.client.write_register(NODE_WASH, reg, [value])
         if result:
-            await self.async_request_refresh()
+            for key, off in SETTING_PARAMS:
+                if off == offset:
+                    if self.data is not None:
+                        self.data[key] = value
+                        self.async_set_updated_data(self.data)
+                    break
         return result
-
-    async def async_write_defaults(self, index: int, value: int) -> bool:
-        """Write a single DEFAULT parameter by batch-writing all 8 registers."""
-        if not self.client.is_connected or not self.client.is_authenticated:
-            return False
-        current = self._get_default_values()
-        current[index] = value
-        result = await self.client.write_register(
-            NODE_WASH, DEFAULT_REGISTER_START, current
-        )
-        if result:
-            await self.async_request_refresh()
-        return result
-
-    def _get_inuse_values(self) -> list[int]:
-        """Get current INUSE values from last poll, defaulting to 0."""
-        values = []
-        for key in INUSE_KEYS:
-            val = (self.data or {}).get(key, 0)
-            values.append(val if val is not None else 0)
-        return values
-
-    def _get_default_values(self) -> list[int]:
-        """Get current DEFAULT values from last poll, defaulting to 0."""
-        values = []
-        for key in DEFAULT_KEYS:
-            val = (self.data or {}).get(key, 0)
-            values.append(val if val is not None else 0)
-        return values
 
     async def async_set_oscillating_flag(self, bit_pos: int, on: bool) -> bool:
         """Set or clear a single bit in the oscillating register 0x056D."""
@@ -208,8 +167,11 @@ class RocaInWashCoordinator(DataUpdateCoordinator[dict[str, Any]]):
         result = await self.client.write_register(
             NODE_WASH, OSCILLATING_REGISTER, [new_val]
         )
-        if result:
-            await self.async_request_refresh()
+        if result and self.data is not None:
+            self.data["_oscillating_raw"] = new_val
+            for flag_key, bp in OSCILLATING_FLAGS:
+                self.data[flag_key] = bool((new_val >> bp) & 1)
+            self.async_set_updated_data(self.data)
         return result
 
     async def async_write_register(
