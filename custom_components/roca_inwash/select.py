@@ -11,7 +11,7 @@ from .const import NODE_WASH
 from .coordinator import RocaInWashCoordinator
 from .entity import RocaInWashEntity
 
-WASH_TYPES = {
+WASH_MODES = {
     0: "Off",
     1: "Rear Wash",
     2: "Front Wash",
@@ -19,8 +19,9 @@ WASH_TYPES = {
     4: "Pulsating",
 }
 
-SELECTS: list[tuple[str, str, str, str, dict[int, str], str | None]] = [
-    ("rear_wash_type", "Rear Wash Type", NODE_WASH, "0017", WASH_TYPES, "mdi:water-sync"),
+SELECTS: list[tuple[str, str, str, str, str, dict[int, str], str | None]] = [
+    # (key, data_key, name, node, register, options_map, icon)
+    ("wash_mode", "wash_mode", "Wash Mode", NODE_WASH, "0017", WASH_MODES, "mdi:water-sync"),
 ]
 
 
@@ -31,18 +32,18 @@ async def async_setup_entry(
 ) -> None:
     coordinator: RocaInWashCoordinator = entry.runtime_data
     async_add_entities(
-        RocaInWashSelect(coordinator, key, name, node, register, options, icon)
-        for key, name, node, register, options, icon in SELECTS
+        RocaInWashSelect(coordinator, key, data_key, name, node, register, options, icon)
+        for key, data_key, name, node, register, options, icon in SELECTS
     )
 
 
 class RocaInWashSelect(RocaInWashEntity, SelectEntity):
-    """Select entity for enum-type Roca InWash parameters."""
 
     def __init__(
         self,
         coordinator: RocaInWashCoordinator,
         key: str,
+        data_key: str,
         name: str,
         node: str,
         register: str,
@@ -50,6 +51,7 @@ class RocaInWashSelect(RocaInWashEntity, SelectEntity):
         icon: str | None,
     ) -> None:
         super().__init__(coordinator, key, name)
+        self._data_key = data_key
         self._node = node
         self._register = register
         self._options_map = options_map
@@ -62,7 +64,7 @@ class RocaInWashSelect(RocaInWashEntity, SelectEntity):
     def current_option(self) -> str | None:
         if self.coordinator.data is None:
             return None
-        val = self.coordinator.data.get(self._key)
+        val = self.coordinator.data.get(self._data_key)
         if val is None:
             return None
         return self._options_map.get(val, f"Unknown ({val})")

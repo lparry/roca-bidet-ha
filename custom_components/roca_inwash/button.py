@@ -11,13 +11,18 @@ from .const import NODE_WASH
 from .coordinator import RocaInWashCoordinator
 from .entity import RocaInWashEntity
 
-# Only actions on node 0x0A (wash module) — flush node (0x18) doesn't exist
-# on this device model.
+# Action codes extracted from Roca Connect APK (node 0x0A)
+# Full command = 0400 + 0A + action_code + zero padding to 13 bytes
 BUTTONS: list[tuple[str, str, str, str, str | None]] = [
-    ("rear_wash", "Rear Wash", NODE_WASH, "0001", "mdi:water"),
-    ("front_wash", "Front Wash", NODE_WASH, "0002", "mdi:water-outline"),
-    ("stop_wash", "Stop Wash", NODE_WASH, "0000", "mdi:stop-circle"),
-    ("dry", "Air Dry", NODE_WASH, "0003", "mdi:fan"),
+    # (key, name, node, action_code, icon)
+    ("rear_wash", "Rear Wash", NODE_WASH, "0400", "mdi:water"),
+    ("front_wash", "Front Wash", NODE_WASH, "0500", "mdi:water-outline"),
+    ("stop", "Stop All", NODE_WASH, "0003", "mdi:stop-circle"),
+    ("dry", "Air Dry", NODE_WASH, "0600", "mdi:fan"),
+    ("nozzle_manual_clean", "Nozzle Manual Clean", NODE_WASH, "040C", "mdi:spray"),
+    ("nozzle_auto_clean", "Nozzle Auto Clean", NODE_WASH, "040D", "mdi:auto-fix"),
+    ("cleaning_mode", "Cleaning Mode", NODE_WASH, "000C", "mdi:broom"),
+    ("descaling", "Descaling", NODE_WASH, "000D", "mdi:water-remove"),
 ]
 
 

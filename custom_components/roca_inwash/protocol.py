@@ -34,7 +34,9 @@ def build_write_command(
 
 
 def build_action_command(node_addr: str, action_key: str) -> bytes:
-    return encode_message(CMD_ACTION + node_addr.ljust(2, "0") + action_key)
+    raw = CMD_ACTION + node_addr.ljust(2, "0") + action_key
+    raw = raw.ljust(26, "0")
+    return encode_message(raw)
 
 
 def parse_state_flags(first_byte: int) -> dict[str, bool]:
