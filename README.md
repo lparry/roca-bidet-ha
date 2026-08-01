@@ -5,7 +5,7 @@
 
 A custom [Home Assistant](https://www.home-assistant.io/) integration for **Roca InWash** smart toilets, providing local control over Bluetooth Low Energy (BLE). No cloud, no account required.
 
-The entire BLE protocol was reverse-engineered from the official [Roca Connect](https://play.google.com/store/apps/details?id=com.roca.rocaconnect) Android app. Full protocol documentation is included in [`docs/`](docs/).
+The entire BLE protocol was reverse-engineered from the official [Roca Connect](https://play.google.com/store/apps/details?id=com.roca.rocaconnect) Android app.
 
 ---
 
@@ -13,20 +13,27 @@ The entire BLE protocol was reverse-engineered from the official [Roca Connect](
 
 - **Automatic BLE discovery** — finds your toilet by manufacturer ID broadcast
 - **AES-128-ECB challenge authentication** — secure pairing, no passwords to configure
-- **Local polling** — reads sensor data every 30 seconds over BLE
-- **Raw register access** — built-in services for reading/writing any register (for experimentation and calibration)
+- **Lazy BLE connection** — connects on first poll, doesn't block HA startup
+- **Raw register access** — built-in services for reading/writing any register
 - **Diagnostics** — full bus tree and register dump via HA diagnostics panel
 
 ### Entities
 
 | Platform    | Entities                                                                 |
 |-------------|--------------------------------------------------------------------------|
-| **Sensor**  | Water temperature, air temperature, cold water inlet, wash pressures, nozzle positions, dryer level, wash mode |
-| **Number**  | Water temperature setpoint, air temperature setpoint (in °C)            |
-| **Button**  | Rear wash, front wash, stop wash, air dry                               |
-| **Select**  | Wash type (Off / Rear / Front / Oscillating / Pulsating)                |
+| **Number**  | Water temperature (0-3), air temperature (0-3), rear/front wash pressure (1-5), rear/front nozzle position (1-5), air dryer level (1-3) |
+| **Switch**  | Rear/front oscillating, rear/front pulsating, dryer oscillating          |
+| **Button**  | Rear wash, front wash, stop, air dry, nozzle manual/auto clean, cleaning mode, descaling |
 
-> **Note:** Available entities depend on your specific device model. The integration reads the internal bus tree on setup and only creates entities for components that are actually present. Devices with additional modules (seat heater, night light, deodorizer, flush valve) will have more entities in future versions.
+### Register Architecture
+
+Settings are stored in **DEFAULT registers** (`0x0500`+offset) — persistent saved preferences. The integration reads and writes these registers. Level values match the Roca Connect app's slider ranges.
+
+There are also **INUSE registers** (`0x050C`+offset) which contain active values during a wash, but return null when idle.
+
+**Oscillating/pulsating** modes are stored as bit flags in register `0x056D`.
+
+> **Note:** Physical button/remote changes on the toilet are not reflected in HA — the toilet's BLE module does not expose remote control state changes. The integration controls the toilet in one direction (HA → toilet).
 
 ### Services
 
@@ -35,8 +42,6 @@ The entire BLE protocol was reverse-engineered from the official [Roca Connect](
 | `roca_inwash.read_register`    | Read raw register value from any node             |
 | `roca_inwash.write_register`   | Write a value to any register                     |
 | `roca_inwash.scan_registers`   | Scan a range of registers and log results          |
-
-These services are useful for discovering register mappings on your specific device model.
 
 ---
 
@@ -105,7 +110,7 @@ The toilet exposes a custom GATT service (`FABAEE02-4910-473C-BE46-960948C2F59C`
 
 ### Internal Bus
 
-The toilet has an internal RS-485-like bus with multiple nodes. Each node is a hardware module:
+The toilet has an internal RS-485-like bus with multiple nodes:
 
 | Node | Address | Component |
 |---|---|---|
@@ -119,44 +124,63 @@ The toilet has an internal RS-485-like bus with multiple nodes. Each node is a h
 
 Not all nodes are present on every model. The integration discovers the actual bus topology at setup.
 
-### Temperature Encoding
-
-Temperature registers store values in **Fahrenheit**. The integration automatically converts to Celsius for display and accepts Celsius for setpoints.
-
 ---
 
 ## Confirmed Register Map (Node 0x0A — Wash Module)
 
 Based on testing with InWash firmware 3.29:
 
-| Register | Description | Unit / Range |
+### Settings (DEFAULT 0x0500+)
+
+| Offset | Register | Description | Range |
+|---|---|---|---|
+| 0 | `0x0500` | Water temperature level | 0-3 |
+| 1 | `0x0501` | Air temperature level | 0-3 |
+| 2 | `0x0502` | Rear wash pressure | 1-5 |
+| 3 | `0x0503` | Front wash pressure | 1-5 |
+| 4 | `0x0504` | Rear nozzle position | 1-5 |
+| 5 | `0x0505` | Front nozzle position | 1-5 |
+| 6 | `0x0506` | Air dryer level | 1-3 |
+| 7 | `0x0507` | Wash type | 0=Soft, 1=Intense, 2=Massage |
+
+### Oscillating (0x056D) — bit flags
+
+| Bit | Description |
+|---|---|
+| 8 | Front pulsating |
+| 9 | Rear pulsating |
+| 12 | Front oscillating |
+| 13 | Rear oscillating |
+| 14 | Dryer oscillating |
+
+### Hardware Status (0x000F+)
+
+| Register | Description | Notes |
 |---|---|---|
-| `0x000F` | Cold water inlet temperature | °F |
-| `0x0010` | Water heater temperature | °F |
-| `0x0011` | Air / ambient temperature | °F |
-| `0x0012` | Rear wash pressure | Raw value |
-| `0x0013` | Front wash pressure | Raw value |
-| `0x0014` | Rear nozzle position | Raw value |
-| `0x0015` | Front nozzle position | Raw value |
-| `0x0016` | Air dryer level | Raw value |
-| `0x0017` | Wash mode | 0 = Off |
-| `0x001E` | Unknown | — |
+| `0x000F` | Status byte | — |
+| `0x0010` | Water heater temperature | °F, read-only |
+| `0x0011` | Air / ambient temperature | °F, read-only |
 
 > Register mappings may vary between device models and firmware versions. Use the `scan_registers` service to explore your device.
+
+---
+
+## Limitations
+
+- **One-way control** — physical button/remote changes on the toilet are not visible via BLE. The toilet's BLE module does not update registers when the physical remote is used.
+- **BLE range** — the toilet's BLE radio is weak. An ESPHome BLE proxy in the bathroom is recommended.
+- **Polling interval** — registers are read every 30 seconds.
 
 ---
 
 ## Troubleshooting
 
 **Entities show "Unavailable"**
-- Check BLE range — the toilet's BLE radio is weak. Place an ESPHome BLE proxy in or near the bathroom.
+- Check BLE range — place an ESPHome BLE proxy in or near the bathroom.
 - Check HA logs for authentication errors.
 
-**Wrong temperature values**
-- If temperatures look way off, the register mapping may differ on your model. Use the `scan_registers` service to dump all registers and compare with expected values.
-
 **Stale entities after update**
-- After updating the integration, old entities may linger as "Unavailable". Remove the integration entry and re-add it to get a clean set of entities.
+- After updating the integration, old entities may linger as "Unavailable". Remove the integration entry and re-add it.
 
 **Debug logging**
 
@@ -170,14 +194,13 @@ logger:
 
 ## Contributing
 
-This integration was built by reverse-engineering the Roca Connect app's React Native JavaScript modules. The register-to-parameter mapping is still incomplete — contributions from other InWash owners testing different models are welcome.
+This integration was built by reverse-engineering the Roca Connect app's React Native JavaScript modules. Contributions from other InWash owners testing different models are welcome.
 
 To help map registers on your device:
 
-1. Enable the integration's diagnostic sensors (disabled by default)
-2. Use `Developer Tools` → `Services` → `roca_inwash.scan_registers` to scan register ranges
-3. Compare raw values with what the Roca Connect app shows
-4. Open an issue or PR with your findings and device model
+1. Use `Developer Tools` → `Services` → `roca_inwash.scan_registers` to scan register ranges
+2. Compare raw values with what the Roca Connect app shows
+3. Open an issue or PR with your findings and device model
 
 ---
 
