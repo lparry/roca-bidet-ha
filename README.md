@@ -5,7 +5,7 @@
 
 A custom [Home Assistant](https://www.home-assistant.io/) integration for **Roca InWash** smart toilets, providing local control over Bluetooth Low Energy (BLE). No cloud, no account required.
 
-The entire BLE protocol was reverse-engineered from the official [Roca Connect](https://play.google.com/store/apps/details?id=com.roca.rocaconnect) Android app.
+The entire BLE protocol was reverse-engineered from the official [Roca Connect](https://play.google.com/store/apps/details?id=com.roca.connect) Android app.
 
 ---
 
