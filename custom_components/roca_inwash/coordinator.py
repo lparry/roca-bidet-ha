@@ -29,6 +29,7 @@ SETTING_PARAMS: list[tuple[str, int]] = [
 ]
 
 DEFAULT_BASE = 0x0500
+INUSE_BASE = 0x050C
 
 # Oscillating/pulsating mode register (0x056D) — bit flags
 OSCILLATING_REGISTER = "056D"
@@ -141,11 +142,13 @@ class RocaInWashCoordinator(DataUpdateCoordinator[dict[str, Any]]):
     #     await self.async_request_refresh()
 
     async def async_write_setting(self, offset: int, value: int) -> bool:
-        """Write a setting to the DEFAULT register (persistent preference)."""
+        """Write to INUSE (immediate effect) and DEFAULT (persistent)."""
         if not self.client.is_connected or not self.client.is_authenticated:
             return False
-        reg = format(DEFAULT_BASE + offset, "04X")
-        result = await self.client.write_register(NODE_WASH, reg, [value])
+        inuse_reg = format(INUSE_BASE + offset, "04X")
+        default_reg = format(DEFAULT_BASE + offset, "04X")
+        result = await self.client.write_register(NODE_WASH, inuse_reg, [value])
+        await self.client.write_register(NODE_WASH, default_reg, [value])
         if result:
             for key, off in SETTING_PARAMS:
                 if off == offset:
