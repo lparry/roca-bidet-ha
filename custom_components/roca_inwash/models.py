@@ -162,6 +162,8 @@ class ModelProfile:
     name: str
     poll: tuple[Block, ...]
     write_blocks: tuple[Block, ...]
+    # Read every STATUS_POLL_INTERVAL seconds between full polls (live status)
+    fast_poll: tuple[Block, ...] = ()
     numbers: tuple[NumberDesc, ...] = ()
     switches: tuple[SwitchDesc, ...] = ()
     lights: tuple[LightDesc, ...] = ()
@@ -209,6 +211,7 @@ ROCA_SEAT = ModelProfile(
         Block(REG_STATUS, 8),
         Block(REG_LIGHT_WINDOW, 2),
     ),
+    fast_poll=(Block(REG_STATUS, 8),),
     write_blocks=(
         Block(REG_TIMEOUTS, 4),
         Block(REG_INUSE, 8),
