@@ -31,10 +31,10 @@ Read-modify-write them.
 | 0x0500-0x0507 | Defaults (same order); not used by the app for the M4 |
 | 0x0516-0x0517 | Self-clean schedule |
 | 0x0518 + 6·day | Seat warmer schedule (Mon first): start/stop x3, `(h<<8)|m` |
-| 0x0542 + 6·day | Night light schedule, same layout |
+| 0x0542 / 0x0543 | Night light programme window start / end, `(h<<8)|m` (seen on the seat: one window, 0x0000-0x173B = 00:00-23:59; the rest of 0x0544-0x056B was zero) |
 | 0x056D | b0 front oscillating, b1 rear oscillating, b2 dryer oscillating, b3 front pulsating, b4 rear pulsating |
-| 0x021F | Settings: b0 lid auto open, b1 lid auto close, b2 periodic self clean, b3 pre-flush, b4 auto flush, b5 auto deodoriser, b6-8 light mode (M4: auto night light = b6 only), b9 silent, b10 user (IR/ToF) sensor, b11 exhibition, b12 seat warmer schedule, b13 rear auto dryer, b14 front auto dryer, b15 auto flush type |
-| 0x0220 | b0 ambient (corner) LED, b1 bowl LED, b3 night light schedule, b4 has seat heater, b7 has dryer, b10 has flushing |
+| 0x021F | Settings: b0 lid auto open, b1 lid auto close, b2 periodic self clean, b3 pre-flush, b4 auto flush, b5 auto deodoriser, b6-8 light mode (M4: b6 = "Automatic night light", the sensor-driven mode; seen on the seat), b9 silent, b10 user (IR/ToF) sensor, b11 exhibition, b12 seat warmer schedule, b13 rear auto dryer, b14 front auto dryer, b15 auto flush type |
+| 0x0220 | b0 ambient (corner) LED, b1 bowl LED, b3 night light programme (with an all-day window this is the on/off switch for the light; seen on the seat), b4 has seat heater, b7 has dryer, b10 has flushing |
 | 0x0221 | Function status (same as 0x0705) |
 | 0x0600 | Errors: b0 no water, b1 pump, b2 level sensor, b3 water overheat, b4 seat heater, b5 water not heating, b6 temp sensor, b7 drying, b8 user sensor, b9 flushing blower, b10 water inlet, b11 solenoid valve, b12 flushing clog |
 | 0x0703 | Mirror of 0x021F |

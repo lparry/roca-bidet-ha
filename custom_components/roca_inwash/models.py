@@ -88,7 +88,8 @@ class LightDesc:
     name: str
     field: Field
     icon: str | None = None
-    clear_on_write: tuple[Field, ...] = ()
+    # Extra (field, value) writes when turning on, e.g. an all-day window
+    on_extra: tuple[tuple[Field, int], ...] = ()
     control: bool = True
 
 
@@ -190,6 +191,7 @@ REG_SETTINGS_0 = 0x021F
 REG_SETTINGS_1 = 0x0220
 REG_TIMEOUTS = 0x0508
 REG_INUSE = 0x050C
+REG_LIGHT_WINDOW = 0x0542  # night light programme: start, end as (h<<8)|m
 REG_OSCILLATION = 0x056D
 REG_ERRORS = 0x0600
 REG_STATUS = 0x0703  # 0x0703-0x070A live status (also pushed as 0x0701-0x070A)
@@ -205,6 +207,7 @@ ROCA_SEAT = ModelProfile(
         Block(REG_OSCILLATION, 1),
         Block(REG_ERRORS, 1),
         Block(REG_STATUS, 8),
+        Block(REG_LIGHT_WINDOW, 2),
     ),
     write_blocks=(
         Block(REG_TIMEOUTS, 4),
@@ -212,14 +215,18 @@ ROCA_SEAT = ModelProfile(
         Block(REG_SETTINGS_0, 1),
         Block(REG_SETTINGS_1, 1),
         Block(REG_OSCILLATION, 1),
+        Block(REG_LIGHT_WINDOW, 2),
     ),
     selects=(
         SelectDesc("seat_warmer", "Seat warmer", Field(REG_TIMEOUTS), LEVEL_OPTIONS, "mdi:heat-wave", control=True),
     ),
+    # The app's "Programming of night light" is what actually switches the
+    # light: on with a 00:00-23:59 window = on. "Automatic night light" (021F
+    # b6) is a separate sensor-driven mode.
     lights=(
         LightDesc(
-            "night_light", "Night light", Field(REG_SETTINGS_0, 6, 1), "mdi:lightbulb-night",
-            clear_on_write=(Field(REG_SETTINGS_0, 7, 2),),
+            "night_light", "Night light", Field(REG_SETTINGS_1, 3, 1), "mdi:lightbulb-night",
+            on_extra=((Field(REG_LIGHT_WINDOW), 0x0000), (Field(REG_LIGHT_WINDOW + 1), 0x173B)),
         ),
     ),
     activity_switches=(
@@ -228,7 +235,10 @@ ROCA_SEAT = ModelProfile(
         ActivitySwitchDesc("dryer", "Dryer", Field(0x0707, 5, 1), "0600", "0601", "mdi:fan"),
     ),
     switches=(
-        SwitchDesc("night_light_schedule", "Night light schedule", Field(REG_SETTINGS_1, 3, 1), "mdi:calendar-clock"),
+        SwitchDesc(
+            "auto_night_light", "Automatic night light", Field(REG_SETTINGS_0, 6, 1), "mdi:lightbulb-auto",
+            clear_on_write=(Field(REG_SETTINGS_0, 7, 2),),
+        ),
         SwitchDesc("night_light_bowl", "Night light bowl LED", Field(REG_SETTINGS_1, 1, 1), "mdi:lightbulb-outline"),
         SwitchDesc("night_light_ambient", "Night light ambient LED", Field(REG_SETTINGS_1, 0, 1), "mdi:lightbulb-outline"),
         SwitchDesc("seat_warmer_schedule", "Seat warmer schedule", Field(REG_SETTINGS_0, 12, 1), "mdi:calendar-clock"),

@@ -28,7 +28,9 @@ class RocaLight(RocaEntity, LightEntity):
 
     async def _set(self, on: bool) -> None:
         updates = [(self.desc.field, 1 if on else 0)]
-        updates += [(f, 0) for f in self.desc.clear_on_write]
+        if on:
+            data = self.coordinator.data or {}
+            updates += [(f, v) for f, v in self.desc.on_extra if f.get(data) != v]
         await self.coordinator.async_write_fields(updates)
 
     async def async_turn_on(self, **kwargs) -> None:

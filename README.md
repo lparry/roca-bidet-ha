@@ -24,8 +24,8 @@ Day-to-day controls show under **Controls**; settings show under **Configuration
 
 | Section | Entities |
 |---|---|
-| Controls | Seat warmer (Off / Low / Medium / High), night light (a light), rear wash, front wash, dryer (switches: on while running; turn off to stop) |
-| Configuration | Water / dryer temperature, rear / front pressure and nozzle position, dryer level, wash and dryer times, silent mode, auto dryers, oscillating / pulsating, night light schedule and bowl / ambient LEDs, seat warmer schedule, user sensor, cleaning mode, nozzle clean, deep nozzle clean, descaling |
+| Controls | Seat warmer (Off / Low / Medium / High), night light (a light: the app's "Programming of night light" with an all-day window), rear wash, front wash, dryer (switches: on while running; turn off to stop) |
+| Configuration | Water / dryer temperature, rear / front pressure and nozzle position, dryer level, wash and dryer times, silent mode, auto dryers, oscillating / pulsating, automatic night light, bowl / ambient LEDs, seat warmer schedule, user sensor, cleaning mode, nozzle clean, deep nozzle clean, descaling |
 | Sensors | Status (Idle / Rear wash / Front wash / Drying / Nozzle cleaning / Cleaning mode / Descaling / Self-check), time remaining, seated |
 | Diagnostic | Problem (with error list) |
 
