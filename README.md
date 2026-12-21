@@ -20,14 +20,14 @@ original In-Wash entities are kept for In-Wash toilets (system id `A1`).
 
 ### Multiclean M4 entities
 
-| Platform | Entities |
+Day-to-day controls show under **Controls**; settings show under **Configuration**.
+
+| Section | Entities |
 |---|---|
-| Select | Seat warmer (Off / Low / Medium / High) |
-| Switch | Night light, silent mode, rear/front auto dryer, rear/front/dryer oscillating, rear/front pulsating; config: night light schedule, bowl / ambient LED, seat warmer schedule, user sensor |
-| Number | Water temperature 0-3, dryer temperature 0-3, rear/front pressure 1-5, rear/front nozzle position 1-5, dryer level 1-3; config: rear/front wash time, dryer time |
-| Button | Rear wash, front wash, dryer, stop, cleaning mode, nozzle clean, deep nozzle clean, descaling |
-| Binary sensor | Seated, seat heater, night light lit, rear/front wash running, dryer running, cleaning, problem (with error list) |
-| Sensor | Time remaining of the running function |
+| Controls | Seat warmer (Off / Low / Medium / High), night light, rear wash, front wash, dryer, stop |
+| Configuration | Water / dryer temperature, rear / front pressure and nozzle position, dryer level, wash and dryer times, silent mode, auto dryers, oscillating / pulsating, night light schedule and bowl / ambient LEDs, seat warmer schedule, user sensor, cleaning mode, nozzle clean, deep nozzle clean, descaling |
+| Sensors | Seated, seat heater, night light lit, rear / front wash running, dryer running, cleaning, time remaining |
+| Diagnostic | Problem (with error list) |
 
 The register map comes from the Roca Connect Android app (v0.0.119) and is documented in
 [docs/M4_PROTOCOL.md](docs/M4_PROTOCOL.md).

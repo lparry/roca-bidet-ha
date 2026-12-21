@@ -22,7 +22,7 @@ class RocaEntity(CoordinatorEntity[RocaCoordinator]):
         self._attr_name = desc.name
         if getattr(desc, "icon", None):
             self._attr_icon = desc.icon
-        if getattr(desc, "advanced", False):
+        if hasattr(desc, "control") and not desc.control:
             self._attr_entity_category = EntityCategory.CONFIG
         if getattr(desc, "diagnostic", False):
             self._attr_entity_category = EntityCategory.DIAGNOSTIC
