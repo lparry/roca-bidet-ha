@@ -1,4 +1,4 @@
-"""Switch platform (settings bits)."""
+"""Switch platform (settings bits, and wash/dryer on while running)."""
 
 from __future__ import annotations
 
@@ -14,7 +14,10 @@ async def async_setup_entry(
     hass: HomeAssistant, entry: ConfigEntry, async_add_entities: AddEntitiesCallback
 ) -> None:
     coordinator = entry.runtime_data
-    async_add_entities(RocaSwitch(coordinator, d) for d in coordinator.profile.switches)
+    async_add_entities(
+        [RocaSwitch(coordinator, d) for d in coordinator.profile.switches]
+        + [RocaActivitySwitch(coordinator, d) for d in coordinator.profile.activity_switches]
+    )
 
 
 class RocaSwitch(RocaEntity, SwitchEntity):
@@ -33,3 +36,18 @@ class RocaSwitch(RocaEntity, SwitchEntity):
 
     async def async_turn_off(self, **kwargs) -> None:
         await self._set(False)
+
+
+class RocaActivitySwitch(RocaEntity, SwitchEntity):
+    """On while the function runs; turning on/off starts/stops it."""
+
+    @property
+    def is_on(self) -> bool | None:
+        value = self.desc.state.get(self.coordinator.data or {})
+        return None if value is None else bool(value)
+
+    async def async_turn_on(self, **kwargs) -> None:
+        await self.coordinator.async_action(self.desc.on_action)
+
+    async def async_turn_off(self, **kwargs) -> None:
+        await self.coordinator.async_action(self.desc.off_action)

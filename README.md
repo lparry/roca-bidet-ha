@@ -24,9 +24,9 @@ Day-to-day controls show under **Controls**; settings show under **Configuration
 
 | Section | Entities |
 |---|---|
-| Controls | Seat warmer (Off / Low / Medium / High), night light, rear wash, front wash, dryer, stop |
+| Controls | Seat warmer (Off / Low / Medium / High), night light (a light), rear wash, front wash, dryer (switches: on while running; turn off to stop) |
 | Configuration | Water / dryer temperature, rear / front pressure and nozzle position, dryer level, wash and dryer times, silent mode, auto dryers, oscillating / pulsating, night light schedule and bowl / ambient LEDs, seat warmer schedule, user sensor, cleaning mode, nozzle clean, deep nozzle clean, descaling |
-| Sensors | Seated, seat heater, rear / front wash running, dryer running, cleaning, time remaining |
+| Sensors | Status (Idle / Rear wash / Front wash / Drying / Nozzle cleaning / Cleaning mode / Descaling / Self-check), time remaining, seated |
 | Diagnostic | Problem (with error list) |
 
 The register map comes from the Roca Connect Android app (v0.0.119) and is documented in
