@@ -9,6 +9,7 @@ from __future__ import annotations
 
 from dataclasses import dataclass, field
 
+NODE_SYSTEM = 0x00
 NODE_WASH = 0x0A
 
 # Product references the app treats as an M4 / C4 / In-Wash Calma ("Roca Seat",
