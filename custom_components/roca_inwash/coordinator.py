@@ -1,57 +1,35 @@
-"""Data update coordinator for Roca InWash."""
+"""Data update coordinator for Roca smart toilets / shower seats."""
 
 from __future__ import annotations
 
 import logging
 from datetime import timedelta
-from typing import Any
 
+from homeassistant.components import bluetooth
 from homeassistant.config_entries import ConfigEntry
-from homeassistant.core import CALLBACK_TYPE, HomeAssistant
-from homeassistant.helpers.event import async_call_later
+from homeassistant.const import CONF_ADDRESS
+from homeassistant.core import HomeAssistant, callback
+from homeassistant.exceptions import HomeAssistantError
 from homeassistant.helpers.update_coordinator import DataUpdateCoordinator, UpdateFailed
 
-from .ble_client import RocaInWashClient
-from .const import DOMAIN, NODE_WASH, POLL_INTERVAL
+from .ble_client import RocaBleClient, RocaCommandError
+from .const import DOMAIN, POLL_INTERVAL
+from .models import NODE_WASH, Field, ModelProfile, pick_profile
 
 _LOGGER = logging.getLogger(__name__)
 
-# Settings registers at DEFAULT base (0x0500+offset) — persistent saved preferences.
-SETTING_PARAMS: list[tuple[str, int]] = [
-    ("water_temperature", 0),
-    ("air_temperature", 1),
-    ("rear_pressure", 2),
-    ("front_pressure", 3),
-    ("rear_position", 4),
-    ("front_position", 5),
-    ("airdry_pressure", 6),
-    ("wash_type", 7),
-]
 
-DEFAULT_BASE = 0x0500
-INUSE_BASE = 0x050C
-
-# Oscillating/pulsating mode register (0x056D) — bit flags
-OSCILLATING_REGISTER = "056D"
-OSCILLATING_FLAGS: list[tuple[str, int]] = [
-    ("rear_oscillating", 13),
-    ("front_oscillating", 12),
-    ("dryer_oscillating", 14),
-    ("rear_pulsating", 9),
-    ("front_pulsating", 8),
-]
+def _ascii(words: list[int]) -> str:
+    raw = b"".join(w.to_bytes(2, "big") for w in words)
+    return raw.replace(b"\x00", b"").decode("ascii", "ignore").strip()
 
 
-class RocaInWashCoordinator(DataUpdateCoordinator[dict[str, Any]]):
+class RocaCoordinator(DataUpdateCoordinator[dict[int, int]]):
+    """Polls the device; data is {register: value} for the wash node."""
 
     config_entry: ConfigEntry
 
-    def __init__(
-        self,
-        hass: HomeAssistant,
-        client: RocaInWashClient,
-        entry: ConfigEntry,
-    ) -> None:
+    def __init__(self, hass: HomeAssistant, entry: ConfigEntry, ble_device) -> None:
         super().__init__(
             hass,
             _LOGGER,
@@ -59,135 +37,119 @@ class RocaInWashCoordinator(DataUpdateCoordinator[dict[str, Any]]):
             update_interval=timedelta(seconds=POLL_INTERVAL),
             config_entry=entry,
         )
-        self.client = client
-        self._bus_tree: list[dict] = []
-        self._firmware_version: str | None = None
-        # self._debounce_cancel: CALLBACK_TYPE | None = None
+        self.address: str = entry.data[CONF_ADDRESS]
+        self.client = RocaBleClient(ble_device, on_disconnect=self._on_disconnect)
+        self.client.set_status_callback(self._on_status)
+        self.profile: ModelProfile | None = None
+        self.firmware_version: str | None = None
+        self.system_id: str | None = None
+        self.reference: str | None = None
+        self.serial: str | None = None
+        self.bus_tree: list[dict] = []
 
-    @property
-    def firmware_version(self) -> str | None:
-        return self._firmware_version
+    # ── setup / identification ──────────────────────────────────────────────
 
-    @property
-    def bus_tree(self) -> list[dict]:
-        return self._bus_tree
-
-    async def _async_connect(self) -> None:
-        await self.client.connect()
-        if not await self.client.authenticate():
-            raise UpdateFailed("Authentication failed")
-        # self.client.set_notification_handler(self._handle_notification)
-        if not self._firmware_version:
-            self._firmware_version = await self.client.read_firmware_version()
-            self._bus_tree = await self.client.read_bus_tree()
-            _LOGGER.info(
-                "Device setup complete: FW %s, %d bus components",
-                self._firmware_version,
-                len(self._bus_tree),
-            )
-
-    async def _async_update_data(self) -> dict[str, Any]:
-        if not self.client.is_connected:
-            try:
-                await self._async_connect()
-            except Exception as err:
-                raise UpdateFailed(f"Connection failed: {err}") from err
-
-        data: dict[str, Any] = {}
-
-        for key, offset in SETTING_PARAMS:
-            val = await self._read_setting(offset)
-            data[key] = val
-
+    async def async_identify(self) -> None:
+        """Connect once and work out which model this is."""
+        await self._ensure_connected()
+        self.firmware_version = await self.client.read_firmware_version()
+        self.bus_tree = await self.client.read_bus_tree()
         try:
-            values = await self.client.read_register(
-                NODE_WASH, OSCILLATING_REGISTER, 1
-            )
-            osc_val = values[0] if values else 0
-            data["_oscillating_raw"] = osc_val
-            for flag_key, bit_pos in OSCILLATING_FLAGS:
-                data[flag_key] = bool((osc_val >> bit_pos) & 1)
-        except Exception as err:
-            _LOGGER.debug("Failed to read oscillating register: %s", err)
-            data["_oscillating_raw"] = 0
-            for flag_key, _ in OSCILLATING_FLAGS:
-                data[flag_key] = None
+            self.system_id = _ascii(await self.client.read_registers(NODE_WASH, 0x016B, 1))
+            self.reference = _ascii(await self.client.read_block(NODE_WASH, 0x0123, 8))
+            self.serial = _ascii(await self.client.read_registers(NODE_WASH, 0x0133, 5))
+        except RocaCommandError as err:
+            _LOGGER.debug("Could not read product identity: %s", err)
+        self.profile = pick_profile(self.system_id, self.reference)
+        _LOGGER.info(
+            "Roca device %s: system id %s, reference %s, FW %s -> %s profile",
+            self.address, self.system_id, self.reference, self.firmware_version, self.profile.name,
+        )
 
+    async def _ensure_connected(self) -> None:
+        if self.client.is_ready:
+            return
+        ble_device = bluetooth.async_ble_device_from_address(
+            self.hass, self.address, connectable=True
+        )
+        if ble_device is not None:
+            self.client.set_ble_device(ble_device)
+        await self.client.connect()
+
+    @callback
+    def _on_disconnect(self) -> None:
+        _LOGGER.debug("Lost connection to %s; will reconnect on next poll", self.address)
+
+    @callback
+    def _on_status(self, node: str, values: dict[int, int]) -> None:
+        """Pushed live status (0x0701-0x070A) after every command."""
+        if node != f"{NODE_WASH:02X}" or self.data is None:
+            return
+        changed = {r: v for r, v in values.items() if self.data.get(r) != v}
+        if not changed:
+            return
+        new = dict(self.data)
+        new.update(values)
+        # 0x0703 mirrors settings 0x021F
+        if 0x0703 in values:
+            new[0x021F] = values[0x0703]
+        self.async_set_updated_data(new)
+
+    # ── polling ─────────────────────────────────────────────────────────────
+
+    async def _async_update_data(self) -> dict[int, int]:
+        assert self.profile is not None
+        try:
+            await self._ensure_connected()
+            data: dict[int, int] = {}
+            for block in self.profile.poll:
+                data.update(await self.client.read_block(NODE_WASH, block.start, block.count))
+        except (RocaCommandError, TimeoutError, OSError) as err:
+            await self.client.disconnect()
+            raise UpdateFailed(f"Error talking to {self.address}: {err}") from err
+        except Exception as err:  # bleak raises assorted errors
+            await self.client.disconnect()
+            raise UpdateFailed(f"Error talking to {self.address}: {err}") from err
         return data
 
-    async def _read_setting(self, offset: int) -> int | None:
-        """Read a setting from the DEFAULT register (persistent preferences)."""
-        reg = format(DEFAULT_BASE + offset, "04X")
+    # ── writes ──────────────────────────────────────────────────────────────
+
+    async def async_write_fields(self, updates: list[tuple[Field, int]]) -> None:
+        """Read-modify-write the block(s) holding these fields."""
+        assert self.profile is not None
         try:
-            values = await self.client.read_register(NODE_WASH, reg, 1)
-            if values and values[0] is not None:
-                return values[0]
-        except Exception:
-            pass
-        return None
+            await self._ensure_connected()
+            blocks = {}
+            for fld, _ in updates:
+                block = self.profile.block_for(fld.register)
+                blocks[(block.start, block.count)] = block
+            new_data = dict(self.data or {})
+            for block in blocks.values():
+                current = await self.client.read_block(NODE_WASH, block.start, block.count)
+                for fld, value in updates:
+                    if block.contains(fld.register):
+                        current[fld.register] = fld.put(current[fld.register], value)
+                words = [current[block.start + i] for i in range(block.count)]
+                await self.client.write_registers(NODE_WASH, block.start, words)
+                new_data.update(current)
+                mb = self.profile.mirror_block
+                if mb is not None and mb.contains(block.start):
+                    await self.client.write_registers(
+                        NODE_WASH, block.start + self.profile.mirror_offset, words
+                    )
+        except (RocaCommandError, TimeoutError, OSError) as err:
+            raise HomeAssistantError(f"Roca write failed: {err}") from err
+        self.async_set_updated_data(new_data)
+        await self.async_request_refresh()
 
-    # Disabled: toilet doesn't send BLE notifications on physical changes.
-    # Kept for future use if firmware adds support.
-    # def _handle_notification(self, command: str, values: list[int]) -> None:
-    #     _LOGGER.debug("Notification: cmd=%s values=%s", command, values)
-    #     if self._debounce_cancel:
-    #         self._debounce_cancel()
-    #     self._debounce_cancel = async_call_later(
-    #         self.hass, 1, self._on_device_changed
-    #     )
-    #
-    # async def _on_device_changed(self, _now: Any = None) -> None:
-    #     self._debounce_cancel = None
-    #     _LOGGER.debug("Refreshing data after device notification")
-    #     await self.async_request_refresh()
+    async def async_action(self, action_key: str) -> None:
+        try:
+            await self._ensure_connected()
+            await self.client.execute_action(NODE_WASH, action_key)
+        except (RocaCommandError, TimeoutError, OSError) as err:
+            raise HomeAssistantError(f"Roca action {action_key} failed: {err}") from err
+        await self.async_request_refresh()
 
-    async def async_write_setting(self, offset: int, value: int) -> bool:
-        """Write to INUSE (immediate effect) and DEFAULT (persistent)."""
-        if not self.client.is_connected or not self.client.is_authenticated:
-            return False
-        inuse_reg = format(INUSE_BASE + offset, "04X")
-        default_reg = format(DEFAULT_BASE + offset, "04X")
-        result = await self.client.write_register(NODE_WASH, inuse_reg, [value])
-        await self.client.write_register(NODE_WASH, default_reg, [value])
-        if result:
-            for key, off in SETTING_PARAMS:
-                if off == offset:
-                    if self.data is not None:
-                        self.data[key] = value
-                        self.async_set_updated_data(self.data)
-                    break
-        return result
-
-    async def async_set_oscillating_flag(self, bit_pos: int, on: bool) -> bool:
-        """Set or clear a single bit in the oscillating register 0x056D."""
-        if not self.client.is_connected or not self.client.is_authenticated:
-            return False
-        current = (self.data or {}).get("_oscillating_raw", 0) or 0
-        if on:
-            new_val = current | (1 << bit_pos)
-        else:
-            new_val = current & ~(1 << bit_pos)
-        result = await self.client.write_register(
-            NODE_WASH, OSCILLATING_REGISTER, [new_val]
-        )
-        if result and self.data is not None:
-            self.data["_oscillating_raw"] = new_val
-            for flag_key, bp in OSCILLATING_FLAGS:
-                self.data[flag_key] = bool((new_val >> bp) & 1)
-            self.async_set_updated_data(self.data)
-        return result
-
-    async def async_write_register(
-        self, node: str, register: str, value: int
-    ) -> bool:
-        if not self.client.is_connected or not self.client.is_authenticated:
-            return False
-        result = await self.client.write_register(node, register, [value])
-        if result:
-            await self.async_request_refresh()
-        return result
-
-    async def async_execute_action(self, node: str, action_key: str) -> bool:
-        if not self.client.is_connected or not self.client.is_authenticated:
-            return False
-        return await self.client.execute_action(node, action_key)
+    async def async_shutdown(self) -> None:
+        await super().async_shutdown()
+        await self.client.disconnect()

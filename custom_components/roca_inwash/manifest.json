@@ -1,10 +1,14 @@
 {
   "domain": "roca_inwash",
-  "name": "Roca InWash Smart Toilet",
-  "codeowners": ["@mikolajkurcin"],
+  "name": "Roca Smart Toilet (In-Wash, Multiclean M4)",
+  "codeowners": [
+    "@lparry"
+  ],
   "config_flow": true,
-  "dependencies": [],
-  "documentation": "https://github.com/mikolajkurcin/roca-connect-ha",
+  "dependencies": [
+    "bluetooth_adapters"
+  ],
+  "documentation": "https://github.com/lparry/roca-inwash-ha",
   "bluetooth": [
     {
       "manufacturer_id": 2842,
@@ -12,6 +16,9 @@
     }
   ],
   "iot_class": "local_polling",
-  "requirements": ["bleak>=0.21.0", "pycryptodome>=3.19.0"],
-  "version": "0.1.0"
+  "requirements": [
+    "pycryptodome>=3.19.0"
+  ],
+  "version": "0.2.0",
+  "issue_tracker": "https://github.com/lparry/roca-inwash-ha/issues"
 }

@@ -1,4 +1,4 @@
-"""Config flow for Roca InWash integration."""
+"""Config flow for Roca integration."""
 
 from __future__ import annotations
 
@@ -20,7 +20,7 @@ _LOGGER = logging.getLogger(__name__)
 
 
 class RocaInWashConfigFlow(ConfigFlow, domain=DOMAIN):
-    """Handle a config flow for Roca InWash."""
+    """Handle a config flow for Roca."""
 
     VERSION = 1
 
@@ -34,11 +34,11 @@ class RocaInWashConfigFlow(ConfigFlow, domain=DOMAIN):
         self._abort_if_unique_id_configured()
 
         mfr_data = discovery_info.manufacturer_data.get(MANUFACTURER_ID)
-        name = "Roca InWash"
+        name = "Roca"
         if mfr_data:
             info = parse_manufacturer_data(mfr_data)
             if info and info.get("serial_number"):
-                name = f"Roca InWash {info['serial_number'][-4:]}"
+                name = f"Roca {info['serial_number'][-4:]}"
 
         self.context["title_placeholders"] = {"name": name}
         self._discovered_devices[discovery_info.address] = discovery_info
@@ -51,7 +51,7 @@ class RocaInWashConfigFlow(ConfigFlow, domain=DOMAIN):
             address = list(self._discovered_devices.keys())[0]
             return self.async_create_entry(
                 title=self.context.get("title_placeholders", {}).get(
-                    "name", "Roca InWash"
+                    "name", "Roca"
                 ),
                 data={CONF_ADDRESS: address},
             )
@@ -70,7 +70,7 @@ class RocaInWashConfigFlow(ConfigFlow, domain=DOMAIN):
             await self.async_set_unique_id(address)
             self._abort_if_unique_id_configured()
             return self.async_create_entry(
-                title=f"Roca InWash ({address[-5:]})",
+                title=f"Roca ({address[-5:]})",
                 data={CONF_ADDRESS: address},
             )
 
@@ -82,7 +82,7 @@ class RocaInWashConfigFlow(ConfigFlow, domain=DOMAIN):
                 parsed = parse_manufacturer_data(mfr_data)
                 label = info.address
                 if parsed and parsed.get("serial_number"):
-                    label = f"Roca InWash {parsed['serial_number'][-4:]} ({info.address})"
+                    label = f"Roca {parsed['serial_number'][-4:]} ({info.address})"
                 roca_devices[info.address] = label
 
         if not roca_devices:

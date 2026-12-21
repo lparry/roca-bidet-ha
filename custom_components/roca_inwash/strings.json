@@ -2,8 +2,8 @@
   "config": {
     "step": {
       "user": {
-        "title": "Roca InWash",
-        "description": "Select your Roca InWash smart toilet from BLE devices or enter the address manually.",
+        "title": "Roca",
+        "description": "Select your Roca smart toilet or shower seat from BLE devices or enter the address manually.",
         "data": {
           "address": "BLE Address"
         }
@@ -14,10 +14,78 @@
       }
     },
     "error": {
-      "no_devices_found": "No Roca InWash devices found nearby. Make sure the toilet is powered on and in range."
+      "no_devices_found": "No Roca devices found nearby. Make sure the toilet is powered on and in range."
     },
     "abort": {
       "already_configured": "This device is already configured."
+    }
+  },
+  "services": {
+    "read_register": {
+      "name": "Read register",
+      "description": "Read raw registers from the device (debugging).",
+      "fields": {
+        "config_entry_id": {
+          "name": "Device",
+          "description": "Which Roca device (optional if you have one)."
+        },
+        "node_address": {
+          "name": "Node",
+          "description": "Bus node in hex, e.g. 0A."
+        },
+        "register_address": {
+          "name": "Register",
+          "description": "Register in hex, e.g. 0508."
+        },
+        "count": {
+          "name": "Count",
+          "description": "Number of registers (1-8)."
+        }
+      }
+    },
+    "write_register": {
+      "name": "Write register",
+      "description": "Write raw register value(s) to the device.",
+      "fields": {
+        "config_entry_id": {
+          "name": "Device",
+          "description": "Which Roca device (optional if you have one)."
+        },
+        "node_address": {
+          "name": "Node",
+          "description": "Bus node in hex, e.g. 0A."
+        },
+        "register_address": {
+          "name": "Register",
+          "description": "First register in hex."
+        },
+        "value": {
+          "name": "Value",
+          "description": "Decimal value, or a list of values for consecutive registers."
+        }
+      }
+    },
+    "scan_registers": {
+      "name": "Scan registers",
+      "description": "Read a range of registers.",
+      "fields": {
+        "config_entry_id": {
+          "name": "Device",
+          "description": "Which Roca device (optional if you have one)."
+        },
+        "node_address": {
+          "name": "Node",
+          "description": "Bus node in hex, e.g. 0A."
+        },
+        "start_register": {
+          "name": "Start register",
+          "description": "First register in hex."
+        },
+        "count": {
+          "name": "Count",
+          "description": "Number of registers (1-64)."
+        }
+      }
     }
   }
 }
