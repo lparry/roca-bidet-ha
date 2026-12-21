@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import logging
+import time
 from datetime import timedelta
 
 from homeassistant.components import bluetooth
@@ -13,7 +14,7 @@ from homeassistant.exceptions import HomeAssistantError
 from homeassistant.helpers.update_coordinator import DataUpdateCoordinator, UpdateFailed
 
 from .ble_client import RocaBleClient, RocaCommandError
-from .const import DOMAIN, POLL_INTERVAL
+from .const import DOMAIN, POLL_INTERVAL, STATUS_POLL_INTERVAL
 from .models import NODE_SYSTEM, NODE_WASH, Field, ModelProfile, pick_profile
 
 _LOGGER = logging.getLogger(__name__)
@@ -36,7 +37,7 @@ class RocaCoordinator(DataUpdateCoordinator[dict[int, int]]):
             hass,
             _LOGGER,
             name=DOMAIN,
-            update_interval=timedelta(seconds=POLL_INTERVAL),
+            update_interval=timedelta(seconds=STATUS_POLL_INTERVAL),
             config_entry=entry,
         )
         self.address: str = entry.data[CONF_ADDRESS]
@@ -48,6 +49,7 @@ class RocaCoordinator(DataUpdateCoordinator[dict[int, int]]):
         self.reference: str | None = None
         self.serial: str | None = None
         self.bus_tree: list[dict] = []
+        self._last_full_poll = 0.0
 
     # ── setup / identification ──────────────────────────────────────────────
 
@@ -108,9 +110,21 @@ class RocaCoordinator(DataUpdateCoordinator[dict[int, int]]):
         assert self.profile is not None
         try:
             await self._ensure_connected()
-            data: dict[int, int] = {}
-            for block in self.profile.poll:
+            full = (
+                self.data is None
+                or not self.profile.fast_poll
+                or time.monotonic() - self._last_full_poll >= POLL_INTERVAL
+            )
+            data: dict[int, int] = {} if full else dict(self.data)
+            for block in self.profile.poll if full else self.profile.fast_poll:
                 data.update(await self.client.read_block(NODE_WASH, block.start, block.count))
+            if full:
+                self._last_full_poll = time.monotonic()
+            else:
+                # 0x0703 / 0x0704 mirror settings 0x021F / 0x0220 (checked on the seat)
+                for mirror, reg in ((0x0703, 0x021F), (0x0704, 0x0220)):
+                    if mirror in data and reg in data:
+                        data[reg] = data[mirror]
         except (RocaCommandError, TimeoutError, OSError) as err:
             await self.client.disconnect()
             raise UpdateFailed(f"Error talking to {self.address}: {err}") from err

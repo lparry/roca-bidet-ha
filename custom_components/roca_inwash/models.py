@@ -81,6 +81,32 @@ class SwitchDesc:
 
 
 @dataclass(frozen=True)
+class LightDesc:
+    """An on/off light backed by a settings bit."""
+
+    key: str
+    name: str
+    field: Field
+    icon: str | None = None
+    # Extra (field, value) writes when turning on, e.g. an all-day window
+    on_extra: tuple[tuple[Field, int], ...] = ()
+    control: bool = True
+
+
+@dataclass(frozen=True)
+class ActivitySwitchDesc:
+    """A running function: on while `state` is set; on/off send actions."""
+
+    key: str
+    name: str
+    state: Field
+    on_action: str
+    off_action: str
+    icon: str | None = None
+    control: bool = True
+
+
+@dataclass(frozen=True)
 class SelectDesc:
     key: str
     name: str
@@ -121,16 +147,32 @@ class SensorDesc:
 
 
 @dataclass(frozen=True)
+class StatusSensorDesc:
+    """Enum sensor: the first (name, field) whose field is non-zero, else idle."""
+
+    key: str
+    name: str
+    states: tuple[tuple[str, Field], ...]
+    idle: str = "Idle"
+    icon: str | None = None
+
+
+@dataclass(frozen=True)
 class ModelProfile:
     name: str
     poll: tuple[Block, ...]
     write_blocks: tuple[Block, ...]
+    # Read every STATUS_POLL_INTERVAL seconds between full polls (live status)
+    fast_poll: tuple[Block, ...] = ()
     numbers: tuple[NumberDesc, ...] = ()
     switches: tuple[SwitchDesc, ...] = ()
+    lights: tuple[LightDesc, ...] = ()
+    activity_switches: tuple[ActivitySwitchDesc, ...] = ()
     selects: tuple[SelectDesc, ...] = ()
     buttons: tuple[ButtonDesc, ...] = ()
     binary_sensors: tuple[BinarySensorDesc, ...] = ()
     sensors: tuple[SensorDesc, ...] = ()
+    status_sensors: tuple[StatusSensorDesc, ...] = ()
     errors: dict[int, str] = field(default_factory=dict)
     error_register: int | None = None
     # In-Wash: writes to the DEFAULT block are mirrored to INUSE (+0x0C) so
@@ -151,6 +193,7 @@ REG_SETTINGS_0 = 0x021F
 REG_SETTINGS_1 = 0x0220
 REG_TIMEOUTS = 0x0508
 REG_INUSE = 0x050C
+REG_LIGHT_WINDOW = 0x0542  # night light programme: start, end as (h<<8)|m
 REG_OSCILLATION = 0x056D
 REG_ERRORS = 0x0600
 REG_STATUS = 0x0703  # 0x0703-0x070A live status (also pushed as 0x0701-0x070A)
@@ -166,23 +209,39 @@ ROCA_SEAT = ModelProfile(
         Block(REG_OSCILLATION, 1),
         Block(REG_ERRORS, 1),
         Block(REG_STATUS, 8),
+        Block(REG_LIGHT_WINDOW, 2),
     ),
+    fast_poll=(Block(REG_STATUS, 8),),
     write_blocks=(
         Block(REG_TIMEOUTS, 4),
         Block(REG_INUSE, 8),
         Block(REG_SETTINGS_0, 1),
         Block(REG_SETTINGS_1, 1),
         Block(REG_OSCILLATION, 1),
+        Block(REG_LIGHT_WINDOW, 2),
     ),
     selects=(
         SelectDesc("seat_warmer", "Seat warmer", Field(REG_TIMEOUTS), LEVEL_OPTIONS, "mdi:heat-wave", control=True),
     ),
+    # The app's "Programming of night light" is what actually switches the
+    # light: on with a 00:00-23:59 window = on. "Automatic night light" (021F
+    # b6) is a separate sensor-driven mode.
+    lights=(
+        LightDesc(
+            "night_light", "Night light", Field(REG_SETTINGS_1, 3, 1), "mdi:lightbulb-night",
+            on_extra=((Field(REG_LIGHT_WINDOW), 0x0000), (Field(REG_LIGHT_WINDOW + 1), 0x173B)),
+        ),
+    ),
+    activity_switches=(
+        ActivitySwitchDesc("rear_wash", "Rear wash", Field(0x0707, 1, 3), "0400", "0401", "mdi:water"),
+        ActivitySwitchDesc("front_wash", "Front wash", Field(0x0707, 0, 1), "0500", "0501", "mdi:water-outline"),
+        ActivitySwitchDesc("dryer", "Dryer", Field(0x0707, 5, 1), "0600", "0601", "mdi:fan"),
+    ),
     switches=(
         SwitchDesc(
-            "night_light", "Night light", Field(REG_SETTINGS_0, 6, 1), "mdi:lightbulb-night",
-            clear_on_write=(Field(REG_SETTINGS_0, 7, 2),), control=True,
+            "auto_night_light", "Automatic night light", Field(REG_SETTINGS_0, 6, 1), "mdi:lightbulb-auto",
+            clear_on_write=(Field(REG_SETTINGS_0, 7, 2),),
         ),
-        SwitchDesc("night_light_schedule", "Night light schedule", Field(REG_SETTINGS_1, 3, 1), "mdi:calendar-clock"),
         SwitchDesc("night_light_bowl", "Night light bowl LED", Field(REG_SETTINGS_1, 1, 1), "mdi:lightbulb-outline"),
         SwitchDesc("night_light_ambient", "Night light ambient LED", Field(REG_SETTINGS_1, 0, 1), "mdi:lightbulb-outline"),
         SwitchDesc("seat_warmer_schedule", "Seat warmer schedule", Field(REG_SETTINGS_0, 12, 1), "mdi:calendar-clock"),
@@ -209,26 +268,36 @@ ROCA_SEAT = ModelProfile(
         NumberDesc("dryer_time", "Dryer time", Field(REG_TIMEOUTS + 3), 30, 300, 10, "s", "mdi:timer-outline"),
     ),
     buttons=(
-        ButtonDesc("rear_wash", "Rear wash", "0400", "mdi:water", control=True),
-        ButtonDesc("front_wash", "Front wash", "0500", "mdi:water-outline", control=True),
-        ButtonDesc("dryer", "Dryer", "0600", "mdi:fan", control=True),
-        ButtonDesc("stop", "Stop", "0003", "mdi:stop-circle", control=True),
         ButtonDesc("cleaning_mode", "Cleaning mode", "000C", "mdi:broom"),
         ButtonDesc("nozzle_clean", "Nozzle clean", "040C", "mdi:spray"),
         ButtonDesc("deep_nozzle_clean", "Deep nozzle clean", "040D", "mdi:auto-fix"),
         ButtonDesc("descaling", "Descaling", "000D", "mdi:water-remove"),
     ),
     binary_sensors=(
-        BinarySensorDesc("seated", "Seated", (Field(0x0706, 1, 1),), "occupancy"),
-        BinarySensorDesc("seat_heater", "Seat heater", (Field(0x0705, 10, 1),), "heat"),
-        BinarySensorDesc("rear_washing", "Rear wash running", (Field(0x0707, 1, 3),), "running"),
-        BinarySensorDesc("front_washing", "Front wash running", (Field(0x0707, 0, 1),), "running"),
-        BinarySensorDesc("drying", "Dryer running", (Field(0x0707, 5, 1),), "running"),
-        BinarySensorDesc("cleaning", "Cleaning", (Field(0x0707, 4, 1), Field(0x0708, 12, 4)), "running"),
+        # 0x0706 b0 (the app calls it "standing") is the seat's presence sensor: seen on
+        # the seat going on as someone approaches and sits, off ~1 min after they leave.
+        # b1 ("seated") stayed 0 the whole time.
+        BinarySensorDesc("presence", "Presence", (Field(0x0706, 0, 1),), "occupancy"),
         BinarySensorDesc("problem", "Problem", (Field(REG_ERRORS, 0, 13),), "problem", diagnostic=True),
     ),
     sensors=(
         SensorDesc("time_remaining", "Time remaining", Field(0x070A), "s", "mdi:timer-sand"),
+    ),
+    status_sensors=(
+        StatusSensorDesc(
+            "status", "Status",
+            (
+                ("Rear wash", Field(0x0707, 1, 3)),
+                ("Front wash", Field(0x0707, 0, 1)),
+                ("Drying", Field(0x0707, 5, 1)),
+                ("Nozzle cleaning", Field(0x0707, 4, 1)),
+                ("Nozzle cleaning", Field(0x0708, 14, 1)),
+                ("Cleaning mode", Field(0x0708, 13, 1)),
+                ("Descaling", Field(0x0708, 15, 1)),
+                ("Self-check", Field(0x0708, 12, 1)),
+            ),
+            icon="mdi:toilet",
+        ),
     ),
     error_register=REG_ERRORS,
     errors={

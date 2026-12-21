@@ -24,9 +24,9 @@ Day-to-day controls show under **Controls**; settings show under **Configuration
 
 | Section | Entities |
 |---|---|
-| Controls | Seat warmer (Off / Low / Medium / High), night light, rear wash, front wash, dryer, stop |
-| Configuration | Water / dryer temperature, rear / front pressure and nozzle position, dryer level, wash and dryer times, silent mode, auto dryers, oscillating / pulsating, night light schedule and bowl / ambient LEDs, seat warmer schedule, user sensor, cleaning mode, nozzle clean, deep nozzle clean, descaling |
-| Sensors | Seated, seat heater, rear / front wash running, dryer running, cleaning, time remaining |
+| Controls | Seat warmer (Off / Low / Medium / High), night light (a light: the app's "Programming of night light" with an all-day window), rear wash, front wash, dryer (switches: on while running; turn off to stop) |
+| Configuration | Water / dryer temperature, rear / front pressure and nozzle position, dryer level, wash and dryer times, silent mode, auto dryers, oscillating / pulsating, automatic night light, bowl / ambient LEDs, seat warmer schedule, user sensor, cleaning mode, nozzle clean, deep nozzle clean, descaling |
+| Sensors | Status (Idle / Rear wash / Front wash / Drying / Nozzle cleaning / Cleaning mode / Descaling / Self-check), time remaining, presence |
 | Diagnostic | Problem (with error list) |
 
 The register map comes from the Roca Connect Android app (v0.0.119) and is documented in
@@ -169,7 +169,7 @@ From the original integration, for In-Wash toilets (not used for the M4):
 
 - **Remote changes (In-Wash)** — the original author found that physical remote changes on an In-Wash are not visible over BLE. Not yet checked on the M4.
 - **BLE range** — the toilet's BLE radio is weak. An ESPHome BLE proxy in the bathroom is recommended.
-- **Polling interval** — registers are read every 30 seconds.
+- **Polling** — live status (presence, running functions) every 5 seconds; everything else every 30 seconds.
 
 ---
 

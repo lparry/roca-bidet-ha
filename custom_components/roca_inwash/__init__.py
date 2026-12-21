@@ -23,6 +23,7 @@ _LOGGER = logging.getLogger(__name__)
 PLATFORMS: list[Platform] = [
     Platform.BINARY_SENSOR,
     Platform.BUTTON,
+    Platform.LIGHT,
     Platform.NUMBER,
     Platform.SELECT,
     Platform.SENSOR,
@@ -71,15 +72,22 @@ def _remove_stale_entities(
 ) -> None:
     """Drop entities from older versions / other model profiles."""
     p = coordinator.profile
-    keys = {
-        d.key
-        for group in (p.numbers, p.switches, p.selects, p.buttons, p.binary_sensors, p.sensors)
-        for d in group
+    groups = {
+        "number": p.numbers,
+        "switch": (*p.switches, *p.activity_switches),
+        "light": p.lights,
+        "select": p.selects,
+        "button": p.buttons,
+        "binary_sensor": p.binary_sensors,
+        "sensor": (*p.sensors, *p.status_sensors),
     }
-    wanted = {f"{entry.entry_id}_{k}" for k in keys}
+    # (domain, unique_id): a key can move platform (e.g. night light switch -> light)
+    wanted = {
+        (domain, f"{entry.entry_id}_{d.key}") for domain, descs in groups.items() for d in descs
+    }
     registry = er.async_get(hass)
     for ent in er.async_entries_for_config_entry(registry, entry.entry_id):
-        if ent.unique_id not in wanted:
+        if (ent.domain, ent.unique_id) not in wanted:
             _LOGGER.info("Removing stale entity %s", ent.entity_id)
             registry.async_remove(ent.entity_id)
 

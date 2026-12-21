@@ -3,6 +3,7 @@
   "domains": [
     "binary_sensor",
     "button",
+    "light",
     "number",
     "select",
     "sensor",
