@@ -14,14 +14,16 @@ from homeassistant.helpers.update_coordinator import DataUpdateCoordinator, Upda
 
 from .ble_client import RocaBleClient, RocaCommandError
 from .const import DOMAIN, POLL_INTERVAL
-from .models import NODE_WASH, Field, ModelProfile, pick_profile
+from .models import NODE_SYSTEM, NODE_WASH, Field, ModelProfile, pick_profile
 
 _LOGGER = logging.getLogger(__name__)
 
 
 def _ascii(words: list[int]) -> str:
-    raw = b"".join(w.to_bytes(2, "big") for w in words)
-    return raw.replace(b"\x00", b"").decode("ascii", "ignore").strip()
+    raw = b"".join(w.to_bytes(2, "big") for w in words).replace(b"\x00", b"")
+    if not all(32 <= b < 127 for b in raw):
+        return ""
+    return raw.decode("ascii").strip()
 
 
 class RocaCoordinator(DataUpdateCoordinator[dict[int, int]]):
@@ -56,10 +58,15 @@ class RocaCoordinator(DataUpdateCoordinator[dict[int, int]]):
         self.bus_tree = await self.client.read_bus_tree()
         try:
             self.system_id = _ascii(await self.client.read_registers(NODE_WASH, 0x016B, 1))
-            self.reference = _ascii(await self.client.read_block(NODE_WASH, 0x0123, 8))
-            self.serial = _ascii(await self.client.read_registers(NODE_WASH, 0x0133, 5))
         except RocaCommandError as err:
-            _LOGGER.debug("Could not read product identity: %s", err)
+            _LOGGER.debug("Could not read system id: %s", err)
+        # Product reference / serial live on the system node (0x00) on the M4
+        # (the wash node answers those addresses with junk).
+        try:
+            self.reference = _ascii(await self.client.read_block(NODE_SYSTEM, 0x0123, 8)) or None
+            self.serial = _ascii(await self.client.read_registers(NODE_SYSTEM, 0x0133, 5)) or None
+        except RocaCommandError as err:
+            _LOGGER.debug("Could not read product reference: %s", err)
         self.profile = pick_profile(self.system_id, self.reference)
         _LOGGER.info(
             "Roca device %s: system id %s, reference %s, FW %s -> %s profile",
