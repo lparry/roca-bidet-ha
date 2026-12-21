@@ -1,8 +1,9 @@
 """Per-model register maps.
 
-Everything here comes from the Roca Connect app (v0.0.119) command library and
-was checked against a Multiclean M4. Registers are 16-bit words on a bus node;
-all the M4's functions live on node 0x0A.
+The Roca Seat map comes from the Roca Connect app (v0.0.119) command library.
+Only some of it has been tried on a real Multiclean M4 (see docs/M4_PROTOCOL.md).
+Registers are 16-bit words on a bus node; all the M4's functions live on
+node 0x0A.
 """
 
 from __future__ import annotations
@@ -65,7 +66,7 @@ class NumberDesc:
     step: int = 1
     unit: str | None = None
     icon: str | None = None
-    advanced: bool = False
+    control: bool = False  # False: shown under Configuration
 
 
 @dataclass(frozen=True)
@@ -76,7 +77,7 @@ class SwitchDesc:
     icon: str | None = None
     # Extra bits to clear when switching (e.g. other light modes)
     clear_on_write: tuple[Field, ...] = ()
-    advanced: bool = False
+    control: bool = False  # False: shown under Configuration
 
 
 @dataclass(frozen=True)
@@ -86,6 +87,7 @@ class SelectDesc:
     field: Field
     options: dict[int, str]
     icon: str | None = None
+    control: bool = False  # False: shown under Configuration
 
 
 @dataclass(frozen=True)
@@ -94,6 +96,7 @@ class ButtonDesc:
     name: str
     action: str
     icon: str | None = None
+    control: bool = False  # False: shown under Configuration
 
 
 @dataclass(frozen=True)
@@ -172,19 +175,19 @@ ROCA_SEAT = ModelProfile(
         Block(REG_OSCILLATION, 1),
     ),
     selects=(
-        SelectDesc("seat_warmer", "Seat warmer", Field(REG_TIMEOUTS), LEVEL_OPTIONS, "mdi:heat-wave"),
+        SelectDesc("seat_warmer", "Seat warmer", Field(REG_TIMEOUTS), LEVEL_OPTIONS, "mdi:heat-wave", control=True),
     ),
     switches=(
         SwitchDesc(
             "night_light", "Night light", Field(REG_SETTINGS_0, 6, 1), "mdi:lightbulb-night",
-            clear_on_write=(Field(REG_SETTINGS_0, 7, 2),),
+            clear_on_write=(Field(REG_SETTINGS_0, 7, 2),), control=True,
         ),
-        SwitchDesc("night_light_schedule", "Night light schedule", Field(REG_SETTINGS_1, 3, 1), "mdi:calendar-clock", advanced=True),
-        SwitchDesc("night_light_bowl", "Night light bowl LED", Field(REG_SETTINGS_1, 1, 1), "mdi:lightbulb-outline", advanced=True),
-        SwitchDesc("night_light_ambient", "Night light ambient LED", Field(REG_SETTINGS_1, 0, 1), "mdi:lightbulb-outline", advanced=True),
-        SwitchDesc("seat_warmer_schedule", "Seat warmer schedule", Field(REG_SETTINGS_0, 12, 1), "mdi:calendar-clock", advanced=True),
+        SwitchDesc("night_light_schedule", "Night light schedule", Field(REG_SETTINGS_1, 3, 1), "mdi:calendar-clock"),
+        SwitchDesc("night_light_bowl", "Night light bowl LED", Field(REG_SETTINGS_1, 1, 1), "mdi:lightbulb-outline"),
+        SwitchDesc("night_light_ambient", "Night light ambient LED", Field(REG_SETTINGS_1, 0, 1), "mdi:lightbulb-outline"),
+        SwitchDesc("seat_warmer_schedule", "Seat warmer schedule", Field(REG_SETTINGS_0, 12, 1), "mdi:calendar-clock"),
         SwitchDesc("silent_mode", "Silent mode", Field(REG_SETTINGS_0, 9, 1), "mdi:volume-off"),
-        SwitchDesc("user_sensor", "User sensor", Field(REG_SETTINGS_0, 10, 1), "mdi:motion-sensor", advanced=True),
+        SwitchDesc("user_sensor", "User sensor", Field(REG_SETTINGS_0, 10, 1), "mdi:motion-sensor"),
         SwitchDesc("rear_auto_dryer", "Rear wash auto dryer", Field(REG_SETTINGS_0, 13, 1), "mdi:fan-auto"),
         SwitchDesc("front_auto_dryer", "Front wash auto dryer", Field(REG_SETTINGS_0, 14, 1), "mdi:fan-auto"),
         SwitchDesc("front_oscillating", "Front wash oscillating", Field(REG_OSCILLATION, 0, 1), "mdi:sine-wave"),
@@ -201,15 +204,15 @@ ROCA_SEAT = ModelProfile(
         NumberDesc("rear_position", "Rear nozzle position", Field(REG_INUSE + 4), 1, 5, icon="mdi:arrow-left-right"),
         NumberDesc("front_position", "Front nozzle position", Field(REG_INUSE + 5), 1, 5, icon="mdi:arrow-left-right"),
         NumberDesc("dryer_level", "Dryer level", Field(REG_INUSE + 6), 1, 3, icon="mdi:fan"),
-        NumberDesc("rear_wash_time", "Rear wash time", Field(REG_TIMEOUTS + 1), 30, 120, 10, "s", "mdi:timer-outline", advanced=True),
-        NumberDesc("front_wash_time", "Front wash time", Field(REG_TIMEOUTS + 2), 30, 120, 10, "s", "mdi:timer-outline", advanced=True),
-        NumberDesc("dryer_time", "Dryer time", Field(REG_TIMEOUTS + 3), 30, 300, 10, "s", "mdi:timer-outline", advanced=True),
+        NumberDesc("rear_wash_time", "Rear wash time", Field(REG_TIMEOUTS + 1), 30, 120, 10, "s", "mdi:timer-outline"),
+        NumberDesc("front_wash_time", "Front wash time", Field(REG_TIMEOUTS + 2), 30, 120, 10, "s", "mdi:timer-outline"),
+        NumberDesc("dryer_time", "Dryer time", Field(REG_TIMEOUTS + 3), 30, 300, 10, "s", "mdi:timer-outline"),
     ),
     buttons=(
-        ButtonDesc("rear_wash", "Rear wash", "0400", "mdi:water"),
-        ButtonDesc("front_wash", "Front wash", "0500", "mdi:water-outline"),
-        ButtonDesc("dryer", "Dryer", "0600", "mdi:fan"),
-        ButtonDesc("stop", "Stop", "0003", "mdi:stop-circle"),
+        ButtonDesc("rear_wash", "Rear wash", "0400", "mdi:water", control=True),
+        ButtonDesc("front_wash", "Front wash", "0500", "mdi:water-outline", control=True),
+        ButtonDesc("dryer", "Dryer", "0600", "mdi:fan", control=True),
+        ButtonDesc("stop", "Stop", "0003", "mdi:stop-circle", control=True),
         ButtonDesc("cleaning_mode", "Cleaning mode", "000C", "mdi:broom"),
         ButtonDesc("nozzle_clean", "Nozzle clean", "040C", "mdi:spray"),
         ButtonDesc("deep_nozzle_clean", "Deep nozzle clean", "040D", "mdi:auto-fix"),
@@ -218,7 +221,6 @@ ROCA_SEAT = ModelProfile(
     binary_sensors=(
         BinarySensorDesc("seated", "Seated", (Field(0x0706, 1, 1),), "occupancy"),
         BinarySensorDesc("seat_heater", "Seat heater", (Field(0x0705, 10, 1),), "heat"),
-        BinarySensorDesc("night_light_lit", "Night light lit", (Field(0x0705, 11, 2),), "light"),
         BinarySensorDesc("rear_washing", "Rear wash running", (Field(0x0707, 1, 3),), "running"),
         BinarySensorDesc("front_washing", "Front wash running", (Field(0x0707, 0, 1),), "running"),
         BinarySensorDesc("drying", "Dryer running", (Field(0x0707, 5, 1),), "running"),
@@ -265,10 +267,10 @@ INWASH = ModelProfile(
         SwitchDesc("dryer_oscillating", "Dryer oscillating", Field(REG_OSCILLATION, 14, 1), "mdi:sine-wave"),
     ),
     buttons=(
-        ButtonDesc("rear_wash", "Rear wash", "0400", "mdi:water"),
-        ButtonDesc("front_wash", "Front wash", "0500", "mdi:water-outline"),
-        ButtonDesc("stop", "Stop", "0003", "mdi:stop-circle"),
-        ButtonDesc("dryer", "Air dry", "0600", "mdi:fan"),
+        ButtonDesc("rear_wash", "Rear wash", "0400", "mdi:water", control=True),
+        ButtonDesc("front_wash", "Front wash", "0500", "mdi:water-outline", control=True),
+        ButtonDesc("stop", "Stop", "0003", "mdi:stop-circle", control=True),
+        ButtonDesc("dryer", "Air dry", "0600", "mdi:fan", control=True),
         ButtonDesc("nozzle_clean", "Nozzle manual clean", "040C", "mdi:spray"),
         ButtonDesc("deep_nozzle_clean", "Nozzle auto clean", "040D", "mdi:auto-fix"),
         ButtonDesc("cleaning_mode", "Cleaning mode", "000C", "mdi:broom"),

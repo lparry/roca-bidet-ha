@@ -20,17 +20,26 @@ original In-Wash entities are kept for In-Wash toilets (system id `A1`).
 
 ### Multiclean M4 entities
 
-| Platform | Entities |
+Day-to-day controls show under **Controls**; settings show under **Configuration**.
+
+| Section | Entities |
 |---|---|
-| Select | Seat warmer (Off / Low / Medium / High) |
-| Switch | Night light, silent mode, rear/front auto dryer, rear/front/dryer oscillating, rear/front pulsating; config: night light schedule, bowl / ambient LED, seat warmer schedule, user sensor |
-| Number | Water temperature 0-3, dryer temperature 0-3, rear/front pressure 1-5, rear/front nozzle position 1-5, dryer level 1-3; config: rear/front wash time, dryer time |
-| Button | Rear wash, front wash, dryer, stop, cleaning mode, nozzle clean, deep nozzle clean, descaling |
-| Binary sensor | Seated, seat heater, night light lit, rear/front wash running, dryer running, cleaning, problem (with error list) |
-| Sensor | Time remaining of the running function |
+| Controls | Seat warmer (Off / Low / Medium / High), night light, rear wash, front wash, dryer, stop |
+| Configuration | Water / dryer temperature, rear / front pressure and nozzle position, dryer level, wash and dryer times, silent mode, auto dryers, oscillating / pulsating, night light schedule and bowl / ambient LEDs, seat warmer schedule, user sensor, cleaning mode, nozzle clean, deep nozzle clean, descaling |
+| Sensors | Seated, seat heater, rear / front wash running, dryer running, cleaning, time remaining |
+| Diagnostic | Problem (with error list) |
 
 The register map comes from the Roca Connect Android app (v0.0.119) and is documented in
-[docs/M4_PROTOCOL.md](docs/M4_PROTOCOL.md).
+[docs/M4_PROTOCOL.md](docs/M4_PROTOCOL.md), which also lists the parts tried on a real M4. The
+wash, dryer and cleaning buttons have not been tested on a real seat.
+
+### Services
+
+| Service | Description |
+|---|---|
+| `roca_inwash.read_register` | Read up to 8 registers from a node (returns the values) |
+| `roca_inwash.write_register` | Write one value or a list of values |
+| `roca_inwash.scan_registers` | Read a range of registers (returns the values) |
 
 While Home Assistant holds the BLE connection, the Roca Connect phone app cannot connect.
 
@@ -41,7 +50,7 @@ While Home Assistant holds the BLE connection, the Roca Connect phone app cannot
 1. Open **HACS** → **Integrations**
 2. Click the three-dot menu → **Custom repositories**
 3. Add `https://github.com/lparry/roca-inwash-ha` as **Integration**
-4. Search for "Roca InWash" and install
+4. Search for "Roca Smart Toilet" and install
 5. Restart Home Assistant
 
 ### Manual
@@ -54,7 +63,7 @@ While Home Assistant holds the BLE connection, the Roca Connect phone app cannot
 ## Setup
 
 1. **Settings** → **Devices & Services** → **Add Integration**
-2. Search for **Roca InWash**
+2. Search for **Roca Smart Toilet**
 3. Select your toilet from discovered BLE devices, or enter the BLE MAC address manually
 4. The integration connects and authenticates automatically via the AES challenge handshake
 
@@ -64,7 +73,7 @@ No credentials or cloud account needed — authentication is device-local.
 
 ## Requirements
 
-- Home Assistant 2024.1.0 or newer
+- Home Assistant 2025.1.0 or newer
 - A Bluetooth adapter on your HA host, **or** a BLE proxy (e.g. [ESPHome Bluetooth Proxy](https://esphome.io/components/bluetooth_proxy.html)) placed within range of the toilet
 - `bleak` and `pycryptodome` Python packages (installed automatically by HA)
 
@@ -111,13 +120,15 @@ The toilet has an internal RS-485-like bus with multiple nodes:
 | Night light | `0x17` | LED light (if present) |
 | Flush valve | `0x18` | Electronic flush (if present) |
 
-Not all nodes are present on every model. The integration discovers the actual bus topology at setup.
+This node table is from the original integration and hasn't been checked. A Multiclean M4 only
+has nodes `0x00` and `0x0A`. The integration reads the actual bus topology at setup (see
+diagnostics).
 
 ---
 
-## Confirmed Register Map (Node 0x0A — Wash Module)
+## In-Wash Register Map (Node 0x0A — Wash Module)
 
-Based on testing with InWash firmware 3.29:
+From the original integration, for In-Wash toilets (not used for the M4):
 
 ### Settings (DEFAULT 0x0500+)
 
@@ -156,7 +167,7 @@ Based on testing with InWash firmware 3.29:
 
 ## Limitations
 
-- **One-way control** — physical button/remote changes on the toilet are not visible via BLE. The toilet's BLE module does not update registers when the physical remote is used.
+- **Remote changes (In-Wash)** — the original author found that physical remote changes on an In-Wash are not visible over BLE. Not yet checked on the M4.
 - **BLE range** — the toilet's BLE radio is weak. An ESPHome BLE proxy in the bathroom is recommended.
 - **Polling interval** — registers are read every 30 seconds.
 
@@ -169,7 +180,7 @@ Based on testing with InWash firmware 3.29:
 - Check HA logs for authentication errors.
 
 **Stale entities after update**
-- After updating the integration, old entities may linger as "Unavailable". Remove the integration entry and re-add it.
+- Entities the detected model doesn't have are removed at setup. If any linger, remove the integration entry and re-add it.
 
 **Debug logging**
 
