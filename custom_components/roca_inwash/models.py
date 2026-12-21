@@ -221,7 +221,6 @@ ROCA_SEAT = ModelProfile(
     binary_sensors=(
         BinarySensorDesc("seated", "Seated", (Field(0x0706, 1, 1),), "occupancy"),
         BinarySensorDesc("seat_heater", "Seat heater", (Field(0x0705, 10, 1),), "heat"),
-        BinarySensorDesc("night_light_lit", "Night light lit", (Field(0x0705, 11, 2),), icon="mdi:lightbulb-night"),
         BinarySensorDesc("rear_washing", "Rear wash running", (Field(0x0707, 1, 3),), "running"),
         BinarySensorDesc("front_washing", "Front wash running", (Field(0x0707, 0, 1),), "running"),
         BinarySensorDesc("drying", "Dryer running", (Field(0x0707, 5, 1),), "running"),
