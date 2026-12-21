@@ -8,7 +8,7 @@
   "dependencies": [
     "bluetooth_adapters"
   ],
-  "documentation": "https://github.com/lparry/roca-inwash-ha",
+  "documentation": "https://github.com/lparry/roca-bidet-ha",
   "bluetooth": [
     {
       "manufacturer_id": 2842,
@@ -20,5 +20,5 @@
     "pycryptodome>=3.19.0"
   ],
   "version": "0.2.0",
-  "issue_tracker": "https://github.com/lparry/roca-inwash-ha/issues"
+  "issue_tracker": "https://github.com/lparry/roca-bidet-ha/issues"
 }

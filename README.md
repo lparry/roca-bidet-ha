@@ -11,7 +11,7 @@ The entire BLE protocol was reverse-engineered from the official [Roca Connect](
 
 ## Fork notes
 
-This fork (lparry/roca-inwash-ha) adds proper support for the **Roca Multiclean M4** shower seat
+This fork (lparry/roca-bidet-ha) adds proper support for the **Roca Multiclean M4** shower seat
 (and other "Roca Seat" products, system id `AC`: Multiclean C4, In-Wash Calma), and fixes the BLE
 client so concurrent commands no longer receive each other's replies.
 
@@ -49,7 +49,7 @@ While Home Assistant holds the BLE connection, the Roca Connect phone app cannot
 
 1. Open **HACS** → **Integrations**
 2. Click the three-dot menu → **Custom repositories**
-3. Add `https://github.com/lparry/roca-inwash-ha` as **Integration**
+3. Add `https://github.com/lparry/roca-bidet-ha` as **Integration**
 4. Search for "Roca Smart Toilet" and install
 5. Restart Home Assistant
 
