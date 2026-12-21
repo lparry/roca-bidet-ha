@@ -169,7 +169,7 @@ From the original integration, for In-Wash toilets (not used for the M4):
 
 - **Remote changes (In-Wash)** — the original author found that physical remote changes on an In-Wash are not visible over BLE. Not yet checked on the M4.
 - **BLE range** — the toilet's BLE radio is weak. An ESPHome BLE proxy in the bathroom is recommended.
-- **Polling** — live status (presence, running functions) every 5 seconds; everything else every 30 seconds.
+- **Polling** — live status (presence, running functions) every 15 seconds; everything else every 60 seconds (faster polling seemed to hang the seat's Bluetooth after ~19 h).
 
 ---
 

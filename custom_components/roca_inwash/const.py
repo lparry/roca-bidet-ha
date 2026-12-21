@@ -40,5 +40,5 @@ MAX_REGISTERS_PER_COMMAND = 8
 # ─── Default timeouts (seconds) ───────────────────────────────────────────────
 
 BLE_COMMAND_TIMEOUT = 5.0
-POLL_INTERVAL = 30  # full poll
-STATUS_POLL_INTERVAL = 5  # live status (presence, running) between full polls
+POLL_INTERVAL = 60  # full poll
+STATUS_POLL_INTERVAL = 15  # live status (presence, running) between full polls; 5 s may have hung the seat's BLE (22 Dec 2026)
