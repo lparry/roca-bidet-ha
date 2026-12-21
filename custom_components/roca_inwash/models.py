@@ -271,7 +271,10 @@ ROCA_SEAT = ModelProfile(
         ButtonDesc("descaling", "Descaling", "000D", "mdi:water-remove"),
     ),
     binary_sensors=(
-        BinarySensorDesc("seated", "Seated", (Field(0x0706, 1, 1),), "occupancy"),
+        # 0x0706 b0 (the app calls it "standing") is the seat's presence sensor: seen on
+        # the seat going on as someone approaches and sits, off ~1 min after they leave.
+        # b1 ("seated") stayed 0 the whole time.
+        BinarySensorDesc("presence", "Presence", (Field(0x0706, 0, 1),), "occupancy"),
         BinarySensorDesc("problem", "Problem", (Field(REG_ERRORS, 0, 13),), "problem", diagnostic=True),
     ),
     sensors=(

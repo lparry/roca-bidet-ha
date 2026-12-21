@@ -39,7 +39,7 @@ Read-modify-write them.
 | 0x0600 | Errors: b0 no water, b1 pump, b2 level sensor, b3 water overheat, b4 seat heater, b5 water not heating, b6 temp sensor, b7 drying, b8 user sensor, b9 flushing blower, b10 water inlet, b11 solenoid valve, b12 flushing clog |
 | 0x0703 | Mirror of 0x021F |
 | 0x0705 | b0 solenoid valve, b1 water heater, b2 pump, b3 distribution valve, b4 air heater, b5 nozzle motor, b6 working level, b7 safety level, b8 dryer fan, b9 UVC, b10 seat heater on, b11 corner LED lit, b12 bowl LED lit, b13 buzzer |
-| 0x0706 | b0 user standing, b1 user seated, b2 lid status, b3/b4 lid motor opening/closing, b5 seat status, b6/b7 seat motor |
+| 0x0706 | b0 user present (app: "standing"; seen on the seat: on while someone is at or on the seat, clears ~1 min after they leave), b1 user seated (stayed 0 while seated), b2 lid status, b3/b4 lid motor opening/closing, b5 seat status, b6/b7 seat motor |
 | 0x0707 | b0 front wash on, b1/b2/b3 rear wash on (soft/intense/massage), b4 nozzle self-clean, b5 dryer on, b7-9 water temp, b10-12 dryer temp, b13-15 dryer level |
 | 0x0708 | b0-2 rear pressure, b3-5 front pressure, b6-8 rear position, b9-11 front position, b12 self-check, b13 cleaning mode, b14 manual nozzle clean, b15 descaling |
 | 0x0709 | b0 seat heater on, b1-3 level, b4-6 oscillation movement |
