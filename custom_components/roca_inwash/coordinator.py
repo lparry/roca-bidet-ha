@@ -63,7 +63,7 @@ class RocaCoordinator(DataUpdateCoordinator[dict[int, int]]):
         # Product reference / serial live on the system node (0x00) on the M4
         # (the wash node answers those addresses with junk).
         try:
-            self.reference = _ascii(await self.client.read_block(NODE_SYSTEM, 0x0123, 8)) or None
+            self.reference = _ascii(await self.client.read_registers(NODE_SYSTEM, 0x0123, 8)) or None
             self.serial = _ascii(await self.client.read_registers(NODE_SYSTEM, 0x0133, 5)) or None
         except RocaCommandError as err:
             _LOGGER.debug("Could not read product reference: %s", err)
