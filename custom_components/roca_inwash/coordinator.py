@@ -60,8 +60,8 @@ class RocaCoordinator(DataUpdateCoordinator[dict[int, int]]):
             self.system_id = _ascii(await self.client.read_registers(NODE_WASH, 0x016B, 1))
         except RocaCommandError as err:
             _LOGGER.debug("Could not read system id: %s", err)
-        # Product reference / serial live on the system node (0x00) on the M4
-        # (the wash node answers those addresses with junk).
+        # Product reference / serial (ASCII). Read from the system node (0x00);
+        # on the M4 the wash node returns the same reference.
         try:
             self.reference = _ascii(await self.client.read_registers(NODE_SYSTEM, 0x0123, 8)) or None
             self.serial = _ascii(await self.client.read_registers(NODE_SYSTEM, 0x0133, 5)) or None

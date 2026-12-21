@@ -1,8 +1,9 @@
 """Per-model register maps.
 
-Everything here comes from the Roca Connect app (v0.0.119) command library and
-was checked against a Multiclean M4. Registers are 16-bit words on a bus node;
-all the M4's functions live on node 0x0A.
+The Roca Seat map comes from the Roca Connect app (v0.0.119) command library.
+Only some of it has been tried on a real Multiclean M4 (see docs/M4_PROTOCOL.md).
+Registers are 16-bit words on a bus node; all the M4's functions live on
+node 0x0A.
 """
 
 from __future__ import annotations
@@ -220,7 +221,7 @@ ROCA_SEAT = ModelProfile(
     binary_sensors=(
         BinarySensorDesc("seated", "Seated", (Field(0x0706, 1, 1),), "occupancy"),
         BinarySensorDesc("seat_heater", "Seat heater", (Field(0x0705, 10, 1),), "heat"),
-        BinarySensorDesc("night_light_lit", "Night light lit", (Field(0x0705, 11, 2),), "light"),
+        BinarySensorDesc("night_light_lit", "Night light lit", (Field(0x0705, 11, 2),), icon="mdi:lightbulb-night"),
         BinarySensorDesc("rear_washing", "Rear wash running", (Field(0x0707, 1, 3),), "running"),
         BinarySensorDesc("front_washing", "Front wash running", (Field(0x0707, 0, 1),), "running"),
         BinarySensorDesc("drying", "Dryer running", (Field(0x0707, 5, 1),), "running"),

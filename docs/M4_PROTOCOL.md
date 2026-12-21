@@ -4,6 +4,12 @@ Source: Roca Connect Android app v0.0.119 (command library for system id `AC`), 
 Multiclean M4 (system node 0x00 = smart component 18, wash node 0x0A = smart component 39).
 Everything is on node `0x0A`.
 
+**Tried on a real M4 (FW 3.29):** seat warmer `0x0508`, night light `0x021F` b6, rear pressure
+(`0x050C` block), front pulsating `0x056D` b3, product reference `0x0123` (node 0x00 and 0x0A both
+return it), and the values in `0x0509-0x050B` (60/60/30). Everything else in this file is from the
+app's code only and has not been checked on the device. Wash, dryer and cleaning actions have not
+been run.
+
 ## Frames
 
 - Read: `03 01 <node> <reg16> <count>` → data notify `<node> <reg16> <count> <words...>`
