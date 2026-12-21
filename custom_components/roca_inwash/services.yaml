@@ -1,25 +1,20 @@
 read_register:
-  name: Read Register
-  description: Read a raw register value from the device (for debugging)
   fields:
+    config_entry_id:
+      selector:
+        config_entry:
+          integration: roca_inwash
     node_address:
-      name: Node Address
-      description: "Node address in hex (e.g. 0A, 14, 17)"
       required: true
       example: "0A"
       selector:
         text:
     register_address:
-      name: Register Address
-      description: "Register address in hex (e.g. 0010, 0001)"
       required: true
-      example: "0010"
+      example: "0508"
       selector:
         text:
     count:
-      name: Register Count
-      description: "Number of registers to read (1-8)"
-      required: false
       default: 1
       selector:
         number:
@@ -27,55 +22,43 @@ read_register:
           max: 8
 
 write_register:
-  name: Write Register
-  description: Write a value to a register on the device
   fields:
+    config_entry_id:
+      selector:
+        config_entry:
+          integration: roca_inwash
     node_address:
-      name: Node Address
-      description: "Node address in hex (e.g. 0A, 14)"
       required: true
       example: "0A"
       selector:
         text:
     register_address:
-      name: Register Address
-      description: "Register address in hex (e.g. 0010)"
       required: true
-      example: "0010"
+      example: "021F"
       selector:
         text:
     value:
-      name: Value
-      description: "Value to write (decimal)"
       required: true
-      example: 35
+      example: 576
       selector:
-        number:
-          min: 0
-          max: 65535
+        object:
 
 scan_registers:
-  name: Scan Registers
-  description: "Scan a range of registers on a node and log the values"
   fields:
+    config_entry_id:
+      selector:
+        config_entry:
+          integration: roca_inwash
     node_address:
-      name: Node Address
-      description: "Node address in hex (e.g. 0A)"
       required: true
       example: "0A"
       selector:
         text:
     start_register:
-      name: Start Register
-      description: "Starting register in hex (e.g. 0000)"
-      required: false
       default: "0000"
       selector:
         text:
     count:
-      name: Count
-      description: "Number of registers to scan"
-      required: false
       default: 32
       selector:
         number:

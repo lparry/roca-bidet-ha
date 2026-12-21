@@ -1,4 +1,4 @@
-"""Switch platform for Roca InWash."""
+"""Switch platform (settings bits)."""
 
 from __future__ import annotations
 
@@ -7,57 +7,29 @@ from homeassistant.config_entries import ConfigEntry
 from homeassistant.core import HomeAssistant
 from homeassistant.helpers.entity_platform import AddEntitiesCallback
 
-from .coordinator import RocaInWashCoordinator
-from .entity import RocaInWashEntity
-
-# Bit-flag switches in oscillating register 0x056D
-OSCILLATING_SWITCHES: list[tuple[str, str, str, int, str | None]] = [
-    # (key, name, data_key, bit_position, icon)
-    ("rear_oscillating", "Rear Oscillating", "rear_oscillating", 13, "mdi:sine-wave"),
-    ("front_oscillating", "Front Oscillating", "front_oscillating", 12, "mdi:sine-wave"),
-    ("rear_pulsating", "Rear Pulsating", "rear_pulsating", 9, "mdi:pulse"),
-    ("front_pulsating", "Front Pulsating", "front_pulsating", 8, "mdi:pulse"),
-    ("dryer_oscillating", "Dryer Oscillating", "dryer_oscillating", 14, "mdi:fan"),
-]
+from .entity import RocaEntity
 
 
 async def async_setup_entry(
-    hass: HomeAssistant,
-    entry: ConfigEntry,
-    async_add_entities: AddEntitiesCallback,
+    hass: HomeAssistant, entry: ConfigEntry, async_add_entities: AddEntitiesCallback
 ) -> None:
-    coordinator: RocaInWashCoordinator = entry.runtime_data
-    async_add_entities(
-        RocaOscillatingSwitch(coordinator, key, name, data_key, bit_pos, icon)
-        for key, name, data_key, bit_pos, icon in OSCILLATING_SWITCHES
-    )
+    coordinator = entry.runtime_data
+    async_add_entities(RocaSwitch(coordinator, d) for d in coordinator.profile.switches)
 
 
-class RocaOscillatingSwitch(RocaInWashEntity, SwitchEntity):
-
-    def __init__(
-        self,
-        coordinator: RocaInWashCoordinator,
-        key: str,
-        name: str,
-        data_key: str,
-        bit_pos: int,
-        icon: str | None,
-    ) -> None:
-        super().__init__(coordinator, key, name)
-        self._data_key = data_key
-        self._bit_pos = bit_pos
-        if icon:
-            self._attr_icon = icon
-
+class RocaSwitch(RocaEntity, SwitchEntity):
     @property
     def is_on(self) -> bool | None:
-        if self.coordinator.data is None:
-            return None
-        return self.coordinator.data.get(self._data_key)
+        value = self.desc.field.get(self.coordinator.data or {})
+        return None if value is None else bool(value)
+
+    async def _set(self, on: bool) -> None:
+        updates = [(self.desc.field, 1 if on else 0)]
+        updates += [(f, 0) for f in self.desc.clear_on_write]
+        await self.coordinator.async_write_fields(updates)
 
     async def async_turn_on(self, **kwargs) -> None:
-        await self.coordinator.async_set_oscillating_flag(self._bit_pos, True)
+        await self._set(True)
 
     async def async_turn_off(self, **kwargs) -> None:
-        await self.coordinator.async_set_oscillating_flag(self._bit_pos, False)
+        await self._set(False)

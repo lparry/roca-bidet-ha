@@ -1,4 +1,4 @@
-"""Constants for Roca InWash integration."""
+"""Constants for the Roca integration."""
 
 DOMAIN = "roca_inwash"
 
@@ -28,46 +28,10 @@ CMD_ACTION = "0400"
 # ─── System Commands ──────────────────────────────────────────────────────────
 
 CMD_GET_VERSION = "0000"
-CMD_GET_FW_DATE = "0001"
-CMD_GET_FW_TIME = "0002"
 CMD_GET_PRODUCT_INFO = "0003"
-CMD_RESET = "0004"
 CMD_GET_STATUS = "0005"
 CMD_CHALLENGE_DEVICE = "0006"
 CMD_CHALLENGE_APP = "0007"
-CMD_BUS_TREE = "0300"
-
-# ─── State Channel Flags ──────────────────────────────────────────────────────
-
-STATE_COMMAND_PENDING = 0
-STATE_EXEC_OK = 1
-STATE_EXEC_ERROR = 2
-STATE_DATA_NOTIFY = 3
-STATE_STATUS_NOTIFY = 4
-
-# ─── Node Addresses ───────────────────────────────────────────────────────────
-
-NODE_SYSTEM = "00"
-NODE_WASH = "0A"
-NODE_SEAT = "14"
-NODE_DRYER = "15"
-NODE_DEODORIZER = "16"
-NODE_LIGHT = "17"
-NODE_FLUSH = "18"
-NODE_PRESENCE = "28"
-NODE_WIFI = "8C"
-NODE_GATEWAY = "A0"
-
-# ─── System ID to Product Type ────────────────────────────────────────────────
-
-SYSTEM_ID_MAP = {
-    "A1": "InWash",
-    "A2": "L20",
-    "A5": "UF",
-    "AB": "LOFT-E",
-}
-
-SYSTEM_ID_WHITELIST = ["A0", "A1", "A2", "A3", "A4", "A5", "A7", "A8", "A9", "AA", "AB"]
 
 # ─── Max registers per single read ────────────────────────────────────────────
 
@@ -75,7 +39,5 @@ MAX_REGISTERS_PER_COMMAND = 8
 
 # ─── Default timeouts (seconds) ───────────────────────────────────────────────
 
-BLE_CONNECT_TIMEOUT = 10.0
 BLE_COMMAND_TIMEOUT = 5.0
-BLE_AUTH_TIMEOUT = 10.0
 POLL_INTERVAL = 30

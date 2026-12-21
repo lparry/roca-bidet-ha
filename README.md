@@ -9,41 +9,30 @@ The entire BLE protocol was reverse-engineered from the official [Roca Connect](
 
 ---
 
-## Features
+## Fork notes
 
-- **Automatic BLE discovery** — finds your toilet by manufacturer ID broadcast
-- **AES-128-ECB challenge authentication** — secure pairing, no passwords to configure
-- **Lazy BLE connection** — connects on first poll, doesn't block HA startup
-- **Raw register access** — built-in services for reading/writing any register
-- **Diagnostics** — full bus tree and register dump via HA diagnostics panel
+This fork (lparry/roca-inwash-ha) adds proper support for the **Roca Multiclean M4** shower seat
+(and other "Roca Seat" products, system id `AC`: Multiclean C4, In-Wash Calma), and fixes the BLE
+client so concurrent commands no longer receive each other's replies.
 
-### Entities
+The model is detected at setup (system id register `0x016B`, product reference `0x0123`). The
+original In-Wash entities are kept for In-Wash toilets (system id `A1`).
 
-| Platform    | Entities                                                                 |
-|-------------|--------------------------------------------------------------------------|
-| **Number**  | Water temperature (0-3), air temperature (0-3), rear/front wash pressure (1-5), rear/front nozzle position (1-5), air dryer level (1-3) |
-| **Switch**  | Rear/front oscillating, rear/front pulsating, dryer oscillating          |
-| **Button**  | Rear wash, front wash, stop, air dry, nozzle manual/auto clean, cleaning mode, descaling |
+### Multiclean M4 entities
 
-### Register Architecture
+| Platform | Entities |
+|---|---|
+| Select | Seat warmer (Off / Low / Medium / High) |
+| Switch | Night light, silent mode, rear/front auto dryer, rear/front/dryer oscillating, rear/front pulsating; config: night light schedule, bowl / ambient LED, seat warmer schedule, user sensor |
+| Number | Water temperature 0-3, dryer temperature 0-3, rear/front pressure 1-5, rear/front nozzle position 1-5, dryer level 1-3; config: rear/front wash time, dryer time |
+| Button | Rear wash, front wash, dryer, stop, cleaning mode, nozzle clean, deep nozzle clean, descaling |
+| Binary sensor | Seated, seat heater, night light lit, rear/front wash running, dryer running, cleaning, problem (with error list) |
+| Sensor | Time remaining of the running function |
 
-Settings are stored in **DEFAULT registers** (`0x0500`+offset) — persistent saved preferences. The integration reads and writes these registers. Level values match the Roca Connect app's slider ranges.
+The register map comes from the Roca Connect Android app (v0.0.119) and is documented in
+[docs/M4_PROTOCOL.md](docs/M4_PROTOCOL.md).
 
-There are also **INUSE registers** (`0x050C`+offset) which contain active values during a wash, but return null when idle.
-
-**Oscillating/pulsating** modes are stored as bit flags in register `0x056D`.
-
-> **Note:** Physical button/remote changes on the toilet are not reflected in HA — the toilet's BLE module does not expose remote control state changes. The integration controls the toilet in one direction (HA → toilet).
-
-### Services
-
-| Service                        | Description                                      |
-|--------------------------------|--------------------------------------------------|
-| `roca_inwash.read_register`    | Read raw register value from any node             |
-| `roca_inwash.write_register`   | Write a value to any register                     |
-| `roca_inwash.scan_registers`   | Scan a range of registers and log results          |
-
----
+While Home Assistant holds the BLE connection, the Roca Connect phone app cannot connect.
 
 ## Installation
 
@@ -51,7 +40,7 @@ There are also **INUSE registers** (`0x050C`+offset) which contain active values
 
 1. Open **HACS** → **Integrations**
 2. Click the three-dot menu → **Custom repositories**
-3. Add `https://github.com/mikolajkurcin/roca-connect-ha` as **Integration**
+3. Add `https://github.com/lparry/roca-inwash-ha` as **Integration**
 4. Search for "Roca InWash" and install
 5. Restart Home Assistant
 
